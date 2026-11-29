@@ -23,8 +23,9 @@ function resolve({ seg, q }) {
   if (a === "item" && b && c === "edit") return { name: "itemform", form: true, html: () => G.viewItemForm(b, q) };
   if (a === "item" && b) return { name: "item", id: b, html: () => G.viewItem(b) };
   if (a === "add") return { name: "itemform", form: true, isNew: true, html: () => G.viewItemForm(null, q) };
-  if (a === "profile" && b && c === "edit") return { name: "profileform", form: true, html: () => Y.viewProfileForm(b, q) };
-  if (a === "profile" && b) return { name: "profile", html: () => Y.viewProfile(b) };
+  /* Names in an address are checked against the family before they reach a page. */
+  if (a === "profile" && RECIPS.includes(b) && c === "edit") return { name: "profileform", form: true, html: () => Y.viewProfileForm(b, q) };
+  if (a === "profile" && RECIPS.includes(b)) return { name: "profile", html: () => Y.viewProfile(b) };
   if (a === "money" && b === "rules" && c === "edit") return { name: "rulesform", form: true, html: () => M.viewRulesForm(q) };
   if (a === "money" && b === "rules") return { name: "rules", html: M.viewRules };
   if (a === "money" && b === "activity") return { name: "activity", html: M.viewActivity };
@@ -478,7 +479,7 @@ document.addEventListener("submit", async ev => {
     return;
   }
   if (f.id === "prefsForm") {
-    const err = $("#pfErr"), r = f.dataset.r;
+    const err = $("#pfErr"), r = f.dataset.r; if (!RECIPS.includes(r) || !L.canEditProfile(r)) return;
     if ((d.bd && !d.bm) || (!d.bd && d.bm)) { err.textContent = "Pick both the day and the month for the birthday, or leave both blank."; return; }
     if (d.bd && d.bm) { const test = new Date(2024, Number(d.bm) - 1, Number(d.bd)); if (test.getMonth() !== Number(d.bm) - 1) { err.textContent = "That date doesn't exist. Check the day and month."; return; } }
     const sizes = {}, favs = {}; L.SIZE_FIELDS.forEach(([k]) => { const v = (d["s_" + k] || "").trim(); if (v) sizes[k] = v; }); L.FAV_FIELDS.forEach(([k]) => { const v = (d["f_" + k] || "").trim(); if (v) favs[k] = v; });

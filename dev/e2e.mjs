@@ -100,6 +100,14 @@ await check("a key for Claude is shown once, then listed and revocable", async (
   await tap('[data-act="revokekey"]'); await tap('[data-act="revokekey"]'); assert.match(await text(), /No keys yet/);
 });
 
+await check("an address with markup in it shows 'not here' and injects nothing", async () => {
+  for (const h of ['#/profile/%22%3E%3Cimg%20src%3Dx%20onerror%3D%22window.pwned%3D1%22%3E', '#/p/%3Cimg%20src%3Dx%20onerror%3Dwindow.pwned%3D1%3E', '#/item/%3Cimg%20src%3Dx%20onerror%3Dwindow.pwned%3D1%3E/edit', '#/profile/%3Cb%3Ex/edit', '#/add?for=%22%3E%3Cimg%20src%3Dx%20onerror%3Dwindow.pwned%3D1%3E&title=%3Cimg%20src%3Dx%20onerror%3Dwindow.pwned%3D1%3E&link=javascript:window.pwned%3D1']) {
+    await go(h); assert.strictEqual(await page.evaluate(() => window.pwned), undefined, h); assert.strictEqual(await page.locator('#view img[src="x"]').count(), 0, h);
+  }
+  assert.strictEqual(await page.inputValue("#f-title"), "<img src=x onerror=window.pwned=1>", "shared text is kept as text"); assert.strictEqual(await page.inputValue("#f-link"), "");
+  await go("#/profile/Nobody"); assert.match(await text(), /isn't here/);
+});
+
 console.log("Signed in as Chioma");
 await session("?demo=Chioma");
 await check("her own list shows only what she asked for", async () => {
