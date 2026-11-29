@@ -137,12 +137,12 @@ Bottom sheets remain, for short tasks that keep you in context: marking as bough
 
 - **Pages have addresses.** `#/p/Chioma`, `#/item/…`, `#/money/rules`. The back button and links work without the custom history code the old app needed.
 - **The rules are separate from the screens.** Who can see what, budgets, carry-over and who-owes-whom live in `web/js/logic.js` with no screen code, covered by unit tests. The single HTML file became a stylesheet and seven modules, still with no build step.
-- **Tests.** 12 before, all on the backend. Now 35 unit tests, 14 browser checks of the main journeys (`dev/e2e.mjs`), 10 checks of the extension, and a check of the MCP server against the official client. Several exist only to prove a surprise cannot leak: by address, by search, through Money, through a key.
+- **Tests.** 12 before, all on the backend. Now 39 unit tests (including the new endpoints run against a stand-in database), 14 browser checks of the main journeys (`dev/e2e.mjs`), 10 checks of the extension, and a check of the MCP server against the official client. Several exist only to prove a surprise cannot leak: by address, by search, through Money, through a key.
 - **Demo mode.** Opening the app with `?demo` runs it on sample data in the browser, with no account. It is what the screenshots use, and it can be linked from a portfolio.
 
 ## What is not done
 
-- **Nothing is deployed.** The key, API and MCP functions are tested as plain code and against the official MCP client locally, but have not run on Firebase. The Claude connector has not been added to a real Claude account.
+- **Nothing is deployed.** The key, API and MCP functions are tested against a stand-in database and the official MCP client, but have not run on Firebase. The Claude connector has not been added to a real Claude account.
 - **Nobody has used it.** The counts above describe the screens, not people. The first real test is whether Dube and Chioma can find and claim a gift without being shown how.
 - **Open questions.** Whether removing the status filters holds up on a list of thirty. Whether "Chioma owes you" is confusing when the purchase was shared with Dube (the app settles in the fewest payments, which can route money through a third person). Whether the edit rule is too strict when a buyer wants to fix someone else's link.
 

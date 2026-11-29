@@ -56,7 +56,7 @@ export function viewYou(push) {
     ${actrow("checkupdate", "Check for updates", "Ribbon " + esc(IS_DEV ? "dev" : APP_VERSION))}
   </div></section>
   <section class="block"><h2 class="kicker">Ribbon</h2><div class="card list">
-    ${row("#/feedback", "Feedback and requests", fb ? `${fb} so far` : "Tell Dube and Emeka what to fix")}
+    ${row("#/feedback", "Feedback and requests", fb ? `${fb} so far` : "Report a problem or ask for a change")}
     ${actrow("replaytour", "Show the intro again", "")}
     ${actrow("exportribbon", "Download a backup", "Everything, as one file")}
     ${S.importDone === false ? actrow("importold", "Import from the old app", "") + `<input type="file" id="importFile" accept="application/json,.json" hidden>` : ""}
