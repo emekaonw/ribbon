@@ -1,6 +1,10 @@
 /* Ribbon. A quiet, image-led look: warm paper, one serif for headings, one accent, and each person's own colour.
    Order: tokens, base, controls, layout, then each page. */
 
+/* ---------- fonts (bundled, see web/fonts/README.md) ---------- */
+@font-face { font-family: "Figtree"; font-style: normal; font-weight: 300 900; font-display: swap; src: url("../fonts/figtree.woff2") format("woff2"); }
+@font-face { font-family: "Instrument Serif"; font-style: normal; font-weight: 400; font-display: swap; src: url("../fonts/instrument-serif.woff2") format("woff2"); }
+
 /* ---------- tokens ---------- */
 :root {
   --bg: #f6f3ed; --surface: #ffffff; --ink: #1a1c19; --ink-2: #454a43; --muted: #6c726a; --line: #e5e0d6; --soft: #ece8df;

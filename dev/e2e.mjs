@@ -93,6 +93,13 @@ await check("settling up: paying what I owe clears it", async () => {
   assert.doesNotMatch(await text(), /You owe Dube/);
 });
 
+await check("a key for Claude is shown once, then listed and revocable", async () => {
+  await go("#/you/connect"); await tap('[data-act="newkey"][data-label="Claude"]'); await settle(500);
+  assert.match(await page.innerText("#keyval"), /\/mcp\/k\/rbn_/, "Claude is given a ready-made connector address");
+  await tap('[data-act="donekey"]'); assert.ok(!(await has("#keyval"))); assert.match(await text(), /Claude\nCreated 29 Nov 2026 · not used yet/);
+  await tap('[data-act="revokekey"]'); await tap('[data-act="revokekey"]'); assert.match(await text(), /No keys yet/);
+});
+
 console.log("Signed in as Chioma");
 await session("?demo=Chioma");
 await check("her own list shows only what she asked for", async () => {
