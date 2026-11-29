@@ -179,7 +179,11 @@ try {
       await authM.updatePassword(u, newPw);
     },
     memberName, enablePush, disablePush, refreshPush: saveToken, importAll,
-    linkPreview: url => call("linkPreview", { url })
+    linkPreview: url => call("linkPreview", { url }),
+    /* Keys for the Chrome extension and the Claude connector. */
+    endpoints: { api: `https://${REGION}-${CONFIG.projectId}.cloudfunctions.net/api`, mcp: `https://${REGION}-${CONFIG.projectId}.cloudfunctions.net/mcp` },
+    createToken: label => call("createToken", { label }),
+    revokeToken: id => fsM.deleteDoc(fsM.doc(fs, "accessTokens/" + id)).catch(thrower)
   };
   window.dispatchEvent(new Event("rb-ready"));
 } catch (e) {
