@@ -52,7 +52,8 @@ const SEED = {
     item({ for: "Dad", year: Y - 1, title: "Wooden chess set", price: 74, image: img("chess"), status: "bought", paidBy: "Emeka", claimedBy: "Emeka", occasion: "christmas", given: true, rating: { stars: 4, tags: ["Good quality"], comment: "", by: "Emeka" } }),
     item({ for: "Chioma", year: Y - 1, title: "Wireless headphones", price: 119, image: img("headphones"), status: "bought", paidBy: "Dube", claimedBy: "Dube", occasion: "christmas", given: true, rating: { stars: 5, tags: ["Loved it", "Use it a lot"], comment: "Wear them every day", by: "Chioma" }, thanks: { text: "Best present I've had in years. Thank you both!", by: "Chioma", at: at(330) } }),
     item({ for: "Dube", year: Y - 1, title: "Cast iron skillet", price: 45, status: "bought", paidBy: "Emeka", claimedBy: "Emeka", occasion: "christmas", given: true, rating: { stars: 2, tags: ["Already had one"], comment: "", by: "Dube" } }),
-    item({ for: "Emeka", year: Y - 1, title: "Merino wool jumper", price: 85, image: img("jumper"), status: "bought", paidBy: "Chioma", claimedBy: "Chioma", addedBy: "Chioma", occasion: "christmas", given: true })
+    item({ for: "Emeka", year: Y - 1, title: "Merino wool jumper", price: 85, image: img("jumper"), status: "bought", paidBy: "Chioma", claimedBy: "Chioma", addedBy: "Chioma", occasion: "christmas", given: true }),
+    item({ for: "Dad", year: Y - 1, title: "Jazz vinyl box set", price: 58, image: img("turntable"), link: shop("roughtrade.com", "jazz-box-set"), addedBy: "Chioma" })
   ].map(({ id, ...data }) => ({ id, data })),
   payments: [{ id: "pay1", data: { year: Y, from: "Chioma", to: "Emeka", amount: 10, date: at(6).slice(0, 10), note: "Bank transfer", createdAt: at(6) } }],
   prefs: [

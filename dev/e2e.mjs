@@ -93,6 +93,62 @@ await check("settling up: paying what I owe clears it", async () => {
   assert.doesNotMatch(await text(), /You owe Dube/);
 });
 
+await check("rating a gift and saying thanks", async () => {
+  await go("#/p/Emeka/received"); await tap('[data-act="rate"]');
+  await tap('#rateForm button[type=submit]'); assert.match(await page.innerText("#rtErr"), /Tap the stars/);
+  await tap('[data-act="star"][data-n="5"]'); await tap('[data-act="ratetag"][data-t="Loved it"]'); await page.fill("#rt-c", "Warm and soft"); await tap('#rateForm button[type=submit]');
+  assert.match(await text(), /★★★★★ “Warm and soft”/); assert.match(await text(), /Loved it/);
+  await tap('[data-act="thanks"]'); await page.fill("#th-t", "Thank you, Chioma"); await tap('#thanksForm button[type=submit]'); assert.match(await text(), /“Thank you, Chioma”/);
+});
+await check("ranking a top 3 makes a top pick", async () => {
+  await go("#/p/Dad"); await tap('[data-act="rankpicks"]');
+  await tap('.rankopt[data-id="d7"]'); await tap('.rankopt[data-id="d9"]'); await tap('#rankForm button[type=submit]');
+  assert.match(await text(), /You've ranked your top 2/); assert.match(await page.innerText('.gift[href="#/item/d7"]'), /Top pick/);
+  await go("#/item/d7"); assert.match(await text(), /You ranked it #1/);
+});
+await check("undoing a purchase asks twice, and the toast can put it back", async () => {
+  await go("#/item/d4"); await tap('[data-act="stage"][data-k="wrapped"]'); assert.strictEqual(await page.getAttribute('[data-act="stage"][data-k="wrapped"]', "aria-checked"), "true");
+  await tap('[data-act="unbuy"]'); assert.match(await page.innerText('[data-act="unbuy"]'), /Tap again/); assert.match(await text(), /You bought this/);
+  await tap('[data-act="unbuy"]'); assert.match(await text(), /Nobody's getting this yet/);
+  await tap(".toast button"); await settle(400); assert.match(await text(), /You bought this/);
+});
+await check("deleting an idea returns to the list, and Undo brings it back", async () => {
+  await go("#/p/Mum"); await tap('.gift[href="#/item/d5"]'); await tap('a[href="#/item/d5/edit"]');
+  await tap('[data-act="del"]'); await tap('[data-act="del"]');
+  assert.strictEqual(await page.evaluate(() => location.hash), "#/p/Mum"); assert.doesNotMatch(await text(), /Afternoon tea/);
+  await tap(".toast button"); await settle(400); assert.match(await text(), /Afternoon tea/);
+});
+await check("a duplicate is questioned before it is added", async () => {
+  await go("#/add?for=Mum"); await page.fill("#f-title", "Silk scarf in plum"); await tap('#itemForm button[type=submit]');
+  assert.match(await page.innerText("#itemErr"), /looks like “Silk scarf, plum”/); assert.strictEqual(await page.evaluate(() => location.hash), "#/add?for=Mum");
+  await page.fill("#f-link", "not a link"); await tap('#itemForm button[type=submit]'); assert.match(await page.innerText("#itemErr"), /link doesn't look right/);
+});
+await check("old ideas from earlier years can be kept or removed from the home page", async () => {
+  await go("#/"); const more = page.locator('[data-act="inboxall"]'); if (await more.count()) await tap('[data-act="inboxall"]');
+  assert.match(await text(), /1 idea is carried over/); await tap('[data-act="tidy"]');
+  assert.match(await page.innerText(".sheet"), /Jazz vinyl box set/); await tap('[data-act="tidykeep"]');
+  assert.ok(!(await has(".sheet"))); assert.doesNotMatch(await text(), /carried over/);
+  await go("#/item/d31"); assert.match(await text(), /Carried over from 2025/);
+});
+await check("suggesting a budget change: sums are checked, the others are asked, and it can be withdrawn", async () => {
+  await go("#/money/rules"); await tap('a[href="#/money/rules/edit"]');
+  await page.fill('input[name="b-Mum"]', "175"); await page.fill("#s-Dad-Chioma", "30");
+  assert.match(await page.innerText("#sum-Dad"), /110%/); await tap('#cfgForm button[type=submit]'); assert.match(await page.innerText("#cfgErr"), /Dad's shares add up to 110%/);
+  await page.fill("#s-Dad-Chioma", "20"); await page.fill("#p-note", "Prices are up"); await tap('#cfgForm button[type=submit]');
+  assert.strictEqual(await page.evaluate(() => location.hash), "#/money/rules");
+  assert.match(await text(), /You suggested a change/); assert.match(await text(), /Mum's budget: £150 → £175/); assert.ok(!(await has('[data-act="accept"]')), "I've already agreed to my own suggestion");
+  await tap('[data-act="withdraw"]'); await tap('[data-act="withdraw"]'); assert.doesNotMatch(await text(), /suggested a change/);
+});
+await check("feedback, profile and a recorded payment can be added and removed", async () => {
+  await go("#/feedback"); await page.fill("#fb-t", "Could the list show sizes?"); await tap('#fbForm button[type=submit]');
+  assert.match(await text(), /Could the list show sizes\?/); assert.strictEqual(await page.inputValue("#fb-t"), "");
+  await go("#/profile/Mum"); await tap('a[href="#/profile/Mum/edit"]'); await page.fill("#pf-dis", "Lilies"); await tap('#prefsForm button[type=submit]');
+  assert.strictEqual(await page.evaluate(() => location.hash), "#/profile/Mum"); assert.match(await text(), /Lilies/);
+  await go("#/profile/Chioma"); assert.ok(!(await has('a[href="#/profile/Chioma/edit"]'))); await go("#/profile/Chioma/edit"); assert.ok(!(await has("#prefsForm")), "a sibling's profile can't be edited");
+  await go("#/money/activity"); const before = await page.locator('[data-act="delpay"]').count();
+  await tap('[data-act="delpay"]'); assert.strictEqual(await page.locator('[data-act="delpay"]').count(), before, "one tap only arms it");
+  await tap('[data-act="delpay"].armed'); assert.strictEqual(await page.locator('[data-act="delpay"]').count(), before - 1);
+});
 await check("a key for Claude is shown once, then listed and revocable", async () => {
   await go("#/you/connect"); await tap('[data-act="newkey"][data-label="Claude"]'); await settle(500);
   assert.match(await page.innerText("#keyval"), /\/mcp\/k\/rbn_/, "Claude is given a ready-made connector address");
@@ -121,6 +177,15 @@ await check("her surprises can't be reached by address, search, money or the hom
   await go("#/search"); await page.fill("#srch", "bag"); await settle(); assert.match(await text(), /Nothing matches/);
   await go("#/"); assert.doesNotMatch(await text(), /claimed so far|vase|weekend bag/i);
   await go("#/item/d15"); assert.doesNotMatch(await text(), /Nobody's getting|Claimed|Talk it over/i); assert.match(await text(), /You won't see whether someone's getting this/);
+});
+
+console.log("Signed in as Dube");
+await session("?demo=Dube");
+await check("removing a wish someone is already getting hides it from me but not from them", async () => {
+  await go("#/item/d11"); assert.doesNotMatch(await text(), /Emeka|Claimed|is getting this/, "my own wish shows none of its progress"); await tap('a[href="#/item/d11/edit"]');
+  await tap('[data-act="del"]'); await tap('[data-act="del"]'); assert.doesNotMatch(await text(), /Trail running shoes/);
+  const kept = await page.evaluate(() => window.RB.db.doc("items/d11").get().then(s => s.data()));
+  assert.strictEqual(kept.hiddenByOwner, true); assert.strictEqual(kept.status, "claimed", "Emeka's claim survives");
 });
 
 console.log("With a budget change waiting");

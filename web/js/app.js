@@ -463,7 +463,7 @@ document.addEventListener("submit", async ev => {
   if (f.id === "fbForm") {
     const err = $("#fbErr"), text = (d.text || "").trim(); if (!text) { err.textContent = "Write a few words first."; return; }
     const body = { kind: S.fbKind || "idea", text, by: S.me || "", at: stamp(), status: "new", votes: {}, view: location.hash, year: S.year };
-    if (await write(() => S.db.collection("feedback").add(body), err)) { S.fbKind = "idea"; render({ force: true }); toast("Thanks. Feedback sent."); }
+    if (await write(() => S.db.collection("feedback").add(body), err)) { S.fbKind = "idea"; f.reset(); render({ force: true }); toast("Thanks. Feedback sent."); }
     return;
   }
   if (f.id === "thanksForm") {

@@ -35,8 +35,8 @@ Counted in the first screenful on a phone, on the same data. "Controls" are visi
 
 | Screen | Before | After |
 |---|---|---|
-| First screen | 31 controls, 130 words | 12 controls, 76 words |
-| A person's list | (same screen as above) | 16 controls, 48 words |
+| First screen | 32 controls, 134 words | 12 controls, 76 words |
+| A person's list | (same screen as above) | 16 controls, 52 words |
 | Opening a gift | 36 controls, 165 words (an edit form over the still-visible list) | 4 controls, 36 words |
 | Money | 9 controls, 113 words | 12 controls, 71 words |
 | Budgets & splits | 9 controls, 120 words | 1 control, 129 words |
@@ -138,7 +138,7 @@ Bottom sheets remain, for short tasks that keep you in context: marking as bough
 
 - **Pages have addresses.** `#/p/Chioma`, `#/item/…`, `#/money/rules`. The back button and links work without the custom history code the old app needed.
 - **The rules are separate from the screens.** Who can see what, budgets, carry-over and who-owes-whom live in `web/js/logic.js` with no screen code, covered by unit tests. The single HTML file became a stylesheet and seven modules, still with no build step.
-- **Tests.** 12 before, all on the backend. Now 39 unit tests (including the new endpoints run against a stand-in database), 15 browser checks of the main journeys (`dev/e2e.mjs`), 10 checks of the extension, an accessibility audit, and a check of the MCP server against the official client. Several exist only to prove a surprise cannot leak: by address, by search, through Money, through a key. One was added after a review of the new routing found that a crafted profile link could inject markup; it now fails if that ever returns.
+- **Tests.** 12 before, all on the backend. Now 39 unit tests (including the new endpoints run against a stand-in database), 24 browser checks of the main journeys and actions (`dev/e2e.mjs`), 10 checks of the extension, an accessibility audit, and a check of the MCP server against the official client. Several exist only to prove a surprise cannot leak: by address, by search, through Money, through a key. One was added after a review of the new routing found that a crafted profile link could inject markup; it now fails if that ever returns. Widening the checks to every action also caught a feedback box that kept its text after sending.
 - **Demo mode.** Opening the app with `?demo` runs it on sample data in the browser, with no account. It is what the screenshots use, and it can be linked from a portfolio.
 
 ## What is not done
