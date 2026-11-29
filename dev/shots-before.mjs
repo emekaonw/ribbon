@@ -1,21 +1,13 @@
 /* Captures the app as it was before the redesign (git tag `before-redesign`), running on the demo data.
    Usage: node dev/shots-before.mjs   → docs/redesign/before/*.png */
-import { execFileSync } from "node:child_process";
-import { cpSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { mkdirSync } from "node:fs";
 import { createRequire } from "node:module";
 import { serve } from "./serve.mjs";
+import { prepareBefore } from "./before.mjs";
 const { chromium } = createRequire(import.meta.url)("playwright");
 
-const TAG = "before-redesign", OUT = "docs/redesign/before", PORT = 4174;
-const dir = mkdtempSync(join(tmpdir(), "ribbon-before-"));
-const show = f => execFileSync("git", ["show", `${TAG}:${f}`], { maxBuffer: 1 << 26 });
-writeFileSync(join(dir, "index.html"), show("index.html"));
-mkdirSync(join(dir, "icons"));
-for (const f of ["icon-192.png", "icon-512.png", "apple-touch-icon.png"]) writeFileSync(join(dir, "icons", f), show(f));
-cpSync("web/demo.js", join(dir, "ribbon-firebase.js"));   /* the old app loads this name; give it the demo data */
-cpSync("web/demo", join(dir, "demo"), { recursive: true });
+const OUT = "docs/redesign/before", PORT = 4174;
+const dir = prepareBefore();
 mkdirSync(OUT, { recursive: true });
 
 const server = await serve(dir, PORT);

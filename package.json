@@ -4,6 +4,7 @@
   "description": "Gift planning for a family: wish lists, surprises, budgets and who owes whom.",
   "scripts": {
     "start": "node dev/serve.mjs web 4173",
+    "before": "node dev/before.mjs",
     "test": "node --test tests/*.test.js",
     "e2e": "node dev/e2e.mjs",
     "e2e:extension": "node dev/extension-check.mjs",

@@ -23,6 +23,7 @@ Gift planning for Emeka, Dube and Chioma: wish lists, surprises the recipient ca
 
 ```
 npm start            # serves web/ at http://localhost:4173  (open /?demo)
+npm run before       # the app as it was before the redesign, at http://localhost:4174/?demo
 npm test             # unit tests
 npm run e2e          # browser checks on the demo data (needs Playwright and Chromium)
 npm run e2e:extension

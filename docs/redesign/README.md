@@ -12,6 +12,7 @@ Ribbon is a gift planner three siblings use to buy for each other and their pare
 Every screenshot here is reproducible. Both versions run on the same made-up data (`web/demo.js`) at 390 × 844 with the date fixed at 29 November 2026:
 
 ```
+node dev/before.mjs          # the old app, live, to click through or record
 node dev/shots-before.mjs    # the old app, from the git tag  → docs/redesign/before
 node dev/shots.mjs           # the current app                → docs/redesign/after
 node dev/density.mjs         # the counts quoted below
