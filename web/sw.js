@@ -1,7 +1,7 @@
 /* Ribbon service worker: works offline from a cache, always prefers the newest files, and shows reminders. */
 const VERSION = "%%RIBBON_VERSION%%";
 const CACHE = "ribbon-" + VERSION;
-const SHELL = ["./", "index.html", "ribbon-firebase.js", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png"];
+const SHELL = ["./", "index.html", "css/app.css", "js/app.js", "js/state.js", "js/logic.js", "js/ui.js", "js/views-gifts.js", "js/views-money.js", "js/views-you.js", "ribbon-firebase.js", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png"];
 
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).catch(() => {}).then(() => self.skipWaiting()));

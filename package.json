@@ -1,0 +1,12 @@
+{
+  "name": "ribbon",
+  "private": true,
+  "description": "Gift planning for a family: wish lists, surprises, budgets and who owes whom.",
+  "scripts": {
+    "start": "node dev/serve.mjs web 4173",
+    "test": "node --test tests/*.test.js",
+    "e2e": "node dev/e2e.mjs",
+    "shots": "node dev/shots.mjs",
+    "shots:before": "node dev/shots-before.mjs"
+  }
+}

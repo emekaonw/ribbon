@@ -87,7 +87,7 @@ jobs:
         run: |
           V="1.0.${{ github.run_number }}"
           NOTES=$(printf '%s' "$MSG" | head -n1 | sed -E 's/^(Add files via upload|Update [^ ]+|Create [^ ]+)$//' | tr -d '"\\' | cut -c1-120)
-          sed -i "s/%%RIBBON_VERSION%%/$V/g" web/index.html web/sw.js web/version.json
+          sed -i "s/%%RIBBON_VERSION%%/$V/g" web/index.html web/sw.js web/version.json web/js/views-you.js
           sed -i "s/%%RIBBON_NOTES%%/${NOTES//\//\\/}/g" web/version.json
           cat web/version.json
       - uses: actions/configure-pages@v5
