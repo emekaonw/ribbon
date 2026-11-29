@@ -7,11 +7,11 @@
 
 /* ---------- tokens ---------- */
 :root {
-  --bg: #f6f3ed; --surface: #ffffff; --ink: #1a1c19; --ink-2: #454a43; --muted: #6c726a; --line: #e5e0d6; --soft: #ece8df;
+  --bg: #f6f3ed; --surface: #ffffff; --ink: #1a1c19; --ink-2: #454a43; --muted: #62685f; --line: #e5e0d6; --soft: #ece8df;
   --accent: #1f5c45; --accent-ink: #ffffff; --accent-soft: #e1ede6;
   --gold: #855a0c; --gold-soft: #f6ecd4; --ribbon: #c9962b;
   --warn: #b0352e; --warn-soft: #f9e5e2;
-  --p-Emeka: #b8402f; --p-Dube: #2d6b4f; --p-Chioma: #7a3f73; --p-Mum: #a8741a; --p-Dad: #2c4a7a; --p-Parents: #2a7472;
+  --p-Emeka: #b8402f; --p-Dube: #2d6b4f; --p-Chioma: #7a3f73; --p-Mum: #96670f; --p-Dad: #2c4a7a; --p-Parents: #2a7472; --on-person: #ffffff;
   --display: "Instrument Serif", "Iowan Old Style", "Palatino Linotype", Georgia, serif;
   --body: "Figtree", "Segoe UI", system-ui, -apple-system, sans-serif;
   --shadow: 0 1px 2px rgba(26, 28, 25, .05), 0 10px 28px -18px rgba(26, 28, 25, .25);
@@ -25,7 +25,7 @@
     --accent: #6fcaa3; --accent-ink: #08130d; --accent-soft: #1d3329;
     --gold: #e3b964; --gold-soft: #33290f; --ribbon: #d9a948;
     --warn: #f08a7b; --warn-soft: #3a1c18;
-    --p-Emeka: #d2584a; --p-Dube: #3f8e6a; --p-Chioma: #a05f98; --p-Mum: #c9942f; --p-Dad: #4d72ad; --p-Parents: #3f9a97;
+    --p-Emeka: #dc6a5c; --p-Dube: #4fa37c; --p-Chioma: #b87ab0; --p-Mum: #c9942f; --p-Dad: #6a8fcb; --p-Parents: #3f9a97; --on-person: #10130f;
     --shadow: 0 1px 2px rgba(0, 0, 0, .3);
     --snow: rgba(255, 255, 255, .4);
     color-scheme: dark;
@@ -80,9 +80,9 @@ svg { width: 1em; height: 1em; flex: none; }
 .chip.top { background: var(--ink); color: var(--bg); }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .chips button, .stagepick button { padding: 8px 14px; border: 1px solid var(--line); border-radius: 999px; background: transparent; color: var(--ink-2); font: 600 14px/1.2 var(--body); }
-.chips button[aria-pressed="true"], .stagepick button[aria-checked="true"] { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+.chips button[aria-pressed="true"], .chips button[aria-checked="true"], .stagepick button[aria-checked="true"] { background: var(--ink); border-color: var(--ink); color: var(--bg); }
 .stars { color: var(--ribbon); letter-spacing: 1px; }
-.avatar { position: relative; display: inline-grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 50%; background: var(--c, var(--accent)); color: #fff; font: 400 22px/1 var(--display); }
+.avatar { position: relative; display: inline-grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 50%; background: var(--c, var(--accent)); color: var(--on-person); font: 400 22px/1 var(--display); }
 .avatar.xs { width: 22px; height: 22px; font: 700 11px/1 var(--body); }
 .avatar.s { width: 32px; height: 32px; font: 700 14px/1 var(--body); }
 .avatar.l { width: 64px; height: 64px; font-size: 32px; }
@@ -103,7 +103,7 @@ input:not([type="checkbox"], [type="radio"], [type="file"]), select, textarea { 
 textarea { resize: vertical; line-height: 1.45; }
 input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 0; border-color: transparent; }
 ::placeholder { color: var(--muted); opacity: .8; }
-.two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.two { display: grid; grid-template-columns: 1fr 1fr; align-items: end; gap: 12px; }
 .toggle { position: relative; display: flex; align-items: center; gap: 12px; cursor: pointer; }
 .toggle input { position: absolute; opacity: 0; width: 1px; height: 1px; }
 .toggle .track { position: relative; flex: none; width: 46px; height: 28px; border-radius: 999px; background: var(--line); transition: background .15s ease; }

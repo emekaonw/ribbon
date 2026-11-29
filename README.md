@@ -26,6 +26,7 @@ npm start            # serves web/ at http://localhost:4173  (open /?demo)
 npm test             # unit tests
 npm run e2e          # browser checks on the demo data (needs Playwright and Chromium)
 npm run e2e:extension
+npm run a11y         # WCAG 2.1 AA audit of the main screens, light and dark
 npm run shots        # screenshots of every screen → docs/redesign/after
 ```
 

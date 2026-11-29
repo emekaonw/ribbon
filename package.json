@@ -7,6 +7,7 @@
     "test": "node --test tests/*.test.js",
     "e2e": "node dev/e2e.mjs",
     "e2e:extension": "node dev/extension-check.mjs",
+    "a11y": "npm install --no-save axe-core && node dev/a11y.mjs",
     "shots": "node dev/shots.mjs",
     "shots:before": "node dev/shots-before.mjs"
   }

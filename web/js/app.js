@@ -379,7 +379,7 @@ document.addEventListener("click", async ev => {
   }
 
   /* feedback */
-  if (a === "fbkind") { S.fbKind = t.dataset.k; document.querySelectorAll('[data-act="fbkind"]').forEach(b => b.setAttribute("aria-pressed", String(b.dataset.k === S.fbKind))); return; }
+  if (a === "fbkind") { S.fbKind = t.dataset.k; document.querySelectorAll('[data-act="fbkind"]').forEach(b => b.setAttribute("aria-checked", String(b.dataset.k === S.fbKind))); return; }
   const refb = () => { const el = $("#fbList"); if (el) el.innerHTML = Y.feedbackList(); };
   if (a === "fbvote") { const x = S.feedback.find(f => f.id === id); if (!x) return; const on = !(x.votes || {})[S.me]; if (await write(() => S.db.collection("feedback").doc(x.id).update({ votes: { [S.me]: on } }))) { x.votes = Object.assign({}, x.votes, { [S.me]: on }); refb(); } return; }
   if (a === "fbdel") { if (!confirmTap(t, "Tap again to delete")) return; if (await write(() => S.db.collection("feedback").doc(id).delete())) { S.feedback = S.feedback.filter(f => f.id !== id); refb(); } return; }

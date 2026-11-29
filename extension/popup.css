@@ -2,15 +2,15 @@
 @font-face { font-family: "Figtree"; font-weight: 300 900; font-display: swap; src: url("fonts/figtree.woff2") format("woff2"); }
 @font-face { font-family: "Instrument Serif"; font-weight: 400; font-display: swap; src: url("fonts/instrument-serif.woff2") format("woff2"); }
 :root {
-  --bg: #f6f3ed; --surface: #fff; --ink: #1a1c19; --ink-2: #454a43; --muted: #6c726a; --line: #e5e0d6; --soft: #ece8df;
+  --bg: #f6f3ed; --surface: #fff; --ink: #1a1c19; --ink-2: #454a43; --muted: #62685f; --line: #e5e0d6; --soft: #ece8df;
   --accent: #1f5c45; --accent-ink: #fff; --accent-soft: #e1ede6; --ribbon: #c9962b; --warn: #b0352e; --warn-soft: #f9e5e2;
-  --p-Emeka: #b8402f; --p-Dube: #2d6b4f; --p-Chioma: #7a3f73; --p-Mum: #a8741a; --p-Dad: #2c4a7a; --p-Parents: #2a7472;
+  --p-Emeka: #b8402f; --p-Dube: #2d6b4f; --p-Chioma: #7a3f73; --p-Mum: #96670f; --p-Dad: #2c4a7a; --p-Parents: #2a7472; --on-person: #fff;
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
   :root { --bg: #111412; --surface: #1b1f1c; --ink: #edf0eb; --ink-2: #c3c9c1; --muted: #98a098; --line: #2b312c; --soft: #242a25;
     --accent: #6fcaa3; --accent-ink: #08130d; --accent-soft: #1d3329; --ribbon: #d9a948; --warn: #f08a7b; --warn-soft: #3a1c18;
-    --p-Emeka: #d2584a; --p-Dube: #3f8e6a; --p-Chioma: #a05f98; --p-Mum: #c9942f; --p-Dad: #4d72ad; --p-Parents: #3f9a97; color-scheme: dark; }
+    --p-Emeka: #dc6a5c; --p-Dube: #4fa37c; --p-Chioma: #b87ab0; --p-Mum: #c9942f; --p-Dad: #6a8fcb; --p-Parents: #3f9a97; --on-person: #10130f; color-scheme: dark; }
 }
 * { box-sizing: border-box; }
 body { width: 360px; margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.45 "Figtree", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
@@ -42,7 +42,7 @@ input:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); 
 .who { display: flex; flex-wrap: wrap; gap: 6px; }
 .who label { position: relative; display: inline-flex; align-items: center; gap: 7px; margin: 0; padding: 4px 12px 4px 4px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); font-size: 13.5px; cursor: pointer; }
 .who input { position: absolute; width: 1px; height: 1px; opacity: 0; }
-.who i { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--c); color: #fff; font: 700 11px/1 "Figtree", sans-serif; font-style: normal; }
+.who i { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--c); color: var(--on-person); font: 700 11px/1 "Figtree", sans-serif; font-style: normal; }
 .who i.duo { font-size: 8.5px; letter-spacing: -.02em; }
 .who label:has(input:checked) { border-color: var(--c); background: color-mix(in srgb, var(--c) 10%, var(--surface)); box-shadow: 0 0 0 1px var(--c); }
 .who label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }

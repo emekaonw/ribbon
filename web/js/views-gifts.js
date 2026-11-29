@@ -1,7 +1,7 @@
 /* Pages for browsing and managing gifts: the people picker, a person's list, a gift, and the add/edit form. */
 import { S, PEOPLE, RECIPS, NOW_YEAR, esc, gbp, quid, label, safeUrl, host, byId, store, todayDate } from "./state.js";
 import * as L from "./logic.js";
-import { ICON, avatar, you, giftCard, picture, statusChip, stars, openSheet } from "./ui.js";
+import { ICON, avatar, giftCard, picture, statusChip, stars, openSheet } from "./ui.js";
 
 /* ---------- small shared pieces ---------- */
 export function yearSelect() {
@@ -67,7 +67,7 @@ function budgetLine(r) {
   const text = L.hiddenFor(r) ? `Allowance ${quid(b)} · ${Math.round(pct)}% used`
     : ov ? `<span class="${ov === "over" ? "neg" : "amber"}">${quid(sp.bought - b)} over the ${quid(b)} budget</span>`
     : `${quid(sp.bought)} of ${quid(b)} spent${sp.planned ? ` · ${quid(sp.planned)} claimed` : ""}`;
-  return `<a class="budget" href="#/money" aria-label="Budget"><span>${text}</span><span class="meter ${ov}"><i style="width:${pct}%"></i></span></a>`;
+  return `<a class="budget" href="#/money"><span class="sr">Budget: </span><span>${text}</span><span class="meter ${ov}"><i style="width:${pct}%"></i></span></a>`;
 }
 const sortForBuying = (a, b) => ({ idea: 0, claimed: 1, bought: 2 }[a.status] - { idea: 0, claimed: 1, bought: 2 }[b.status]) || ((b.mostWanted ? 1 : 0) - (a.mostWanted ? 1 : 0)) || String(a.title).localeCompare(b.title);
 function rankRow(r) {
@@ -104,7 +104,7 @@ export function viewPerson(r, tab) {
   else if (tab === "history") body = historyTab(r);
   else if (tab === "received") body = received.length ? `<p class="intro">Rate what you were given. It helps everyone choose better next time.</p><div class="rows">${received.map(historyRow).join("")}</div>` : empty("Nothing here yet", "Gifts show up here once the others mark them as given.");
   const canAdd = !S.readonly && (tab === "wish" || tab === "surprises");
-  return `<header class="bar">${backBtn("#/", "Everyone")}<button type="button" class="switcher" data-act="switch" data-r="${r}" aria-label="Switch list. Now showing ${esc(you(r))}">${avatar(r, "xs")}<span>${mine ? "You" : esc(r)}</span>${ICON.down}</button><a class="iconbtn" href="#/profile/${r}" aria-label="${mine ? "Your" : esc(r) + "'s"} sizes and likes">${ICON.tag}</a></header>
+  return `<header class="bar">${backBtn("#/", "Everyone")}<button type="button" class="switcher" data-act="switch" data-r="${r}">${avatar(r, "xs")}<span class="sr">Switch list. Showing </span><span>${mine ? "You" : esc(r)}</span>${ICON.down}</button><a class="iconbtn" href="#/profile/${r}" aria-label="${mine ? "Your" : esc(r) + "'s"} sizes and likes">${ICON.tag}</a></header>
   <section class="phead" style="--c:var(--p-${r})">
     ${avatar(r, "l")}
     <div><h1 class="display">${mine ? "Your wish list" : esc(r)}</h1>
@@ -184,7 +184,7 @@ export function viewItem(id) {
     ${i.price ? `<p class="bigprice">${gbp(i.price)}</p>` : ""}
     ${i.note ? `<p class="note">${esc(i.note)}</p>` : ""}
     ${u ? `<a class="btn soft shoplink" href="${esc(u)}" target="_blank" rel="noopener">View at ${esc(host(u))}${ICON.out}</a>` : ""}
-    <p class="meta">${i.addedBy && i.addedBy !== i.for ? `Suggested by ${esc(i.addedBy === S.me ? "you" : i.addedBy)}` : i.addedBy && sib ? `Added by ${esc(i.addedBy === S.me ? "you" : i.addedBy)}` : ""}${Number(i.year) < S.year && i.status !== "bought" ? `${i.addedBy ? " · " : ""}carried over from ${esc(i.year)}` : ""}${!hide && i.hiddenByOwner ? ` · ${esc(i.for)} has since removed this from their list` : ""}</p>
+    <p class="meta">${[i.addedBy && i.addedBy !== i.for ? `Suggested by ${esc(i.addedBy === S.me ? "you" : i.addedBy)}` : "", Number(i.year) < S.year && i.status !== "bought" ? `Carried over from ${esc(i.year)}` : "", !hide && i.hiddenByOwner ? `${esc(i.for)} has since removed this from their list` : ""].filter(Boolean).join(" · ")}</p>
   </section>`;
   if (hide) return h + `<section class="panel"><p class="quiet">${ICON.lock}You won't see whether someone's getting this. That's the surprise.</p></section>`;
   h += `<section class="panel">${stepper(i)}<p class="statustext">${statusText(i)}</p>`;
@@ -283,7 +283,7 @@ export function thanksSheet(i) {
   openSheet(`<form id="thanksForm" data-id="${esc(i.id)}" class="sheetform"><h2>${sib ? "Say thanks" : "A note or photo"}</h2>
   <p class="hint">${esc(i.title)} · ${esc(i.year)}. ${sib ? "The others will see this." : "Keep a memory of how it went down."}</p>
   <div class="field"><label for="th-t">Message</label><textarea id="th-t" name="text" rows="3" maxlength="400" placeholder="${sib ? "Thank you! I've worn it every week" : "Mum loved it"}">${esc(t.text || "")}</textarea></div>
-  ${S.assets ? `<div class="field"><label for="th-p">Photo</label><input id="th-p" type="file" accept="image/*"><div id="th-prev">${t.photo ? `<img src="${esc(t.photo)}" alt="" class="photo">` : ""}</div></div>` : ""}
+  ${S.assets ? `<div class="field"><span class="flabel">Photo</span><label class="btn soft small filebtn" style="justify-self:start">${ICON.camera}<span>${t.photo ? "Change photo" : "Add a photo"}</span><input id="th-p" type="file" accept="image/*"></label><div id="th-prev">${t.photo ? `<img src="${esc(t.photo)}" alt="" class="photo">` : ""}</div></div>` : ""}
   <p id="thErr" class="err" role="alert"></p>
   <div class="actions"><button class="btn big" type="submit">Save</button><button class="btn big soft" type="button" data-act="close">Cancel</button></div></form>`, i.for);
 }

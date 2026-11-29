@@ -134,7 +134,7 @@ export function feedbackList() {
 export function viewFeedback() {
   return bar(backBtn("#/you"), "Feedback") + `<div class="pad"><form id="fbForm" class="fields flush">
   <p class="hint">Found a problem, or want something changed? Everyone in the family can see what's sent here.</p>
-  <div class="chips" role="radiogroup" aria-label="Type">${FB_KINDS.map(([k, l]) => `<button type="button" role="radio" data-act="fbkind" data-k="${k}" aria-pressed="${(S.fbKind || "idea") === k}">${l}</button>`).join("")}</div>
+  <div class="chips" role="radiogroup" aria-label="Type">${FB_KINDS.map(([k, l]) => `<button type="button" role="radio" data-act="fbkind" data-k="${k}" aria-checked="${(S.fbKind || "idea") === k}">${l}</button>`).join("")}</div>
   <div class="field"><label for="fb-t">What's on your mind?</label><textarea id="fb-t" name="text" rows="4" maxlength="1000" required></textarea></div>
   <p id="fbErr" class="err" role="alert"></p><button class="btn" type="submit">Send feedback</button></form>
   <section class="block" id="fbList">${feedbackList()}</section></div>`;

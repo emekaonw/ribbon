@@ -128,6 +128,7 @@ Bottom sheets remain, for short tasks that keep you in context: marking as bough
 - **Shape.** Cards have no borders, only a soft shadow on paper. Buttons are pills. One primary button per screen.
 - **Motion.** Kept the two moments that mark something happening (the wrapped box when a gift is bought, confetti when everyone is square) and the optional snow on the home page. Everything respects reduced-motion settings.
 - **Dark mode** follows the phone.
+- **Accessibility.** An automated WCAG 2.1 AA audit (`dev/a11y.mjs`, axe-core) runs over 20 screens in light and dark and reports nothing. Getting there meant darkening the secondary text (it sat at 4.45:1, just under the 4.5:1 line), darkening Mum's mustard, and switching avatar initials to dark text in dark mode. An automated audit covers contrast, labels and roles; it does not replace trying the app with a screen reader, which has not been done.
 
 | Sign in | First-run intro | Your own list |
 |---|---|---|
@@ -137,7 +138,7 @@ Bottom sheets remain, for short tasks that keep you in context: marking as bough
 
 - **Pages have addresses.** `#/p/Chioma`, `#/item/…`, `#/money/rules`. The back button and links work without the custom history code the old app needed.
 - **The rules are separate from the screens.** Who can see what, budgets, carry-over and who-owes-whom live in `web/js/logic.js` with no screen code, covered by unit tests. The single HTML file became a stylesheet and seven modules, still with no build step.
-- **Tests.** 12 before, all on the backend. Now 39 unit tests (including the new endpoints run against a stand-in database), 14 browser checks of the main journeys (`dev/e2e.mjs`), 10 checks of the extension, and a check of the MCP server against the official client. Several exist only to prove a surprise cannot leak: by address, by search, through Money, through a key.
+- **Tests.** 12 before, all on the backend. Now 39 unit tests (including the new endpoints run against a stand-in database), 15 browser checks of the main journeys (`dev/e2e.mjs`), 10 checks of the extension, an accessibility audit, and a check of the MCP server against the official client. Several exist only to prove a surprise cannot leak: by address, by search, through Money, through a key. One was added after a review of the new routing found that a crafted profile link could inject markup; it now fails if that ever returns.
 - **Demo mode.** Opening the app with `?demo` runs it on sample data in the browser, with no account. It is what the screenshots use, and it can be linked from a portfolio.
 
 ## What is not done
@@ -155,3 +156,7 @@ Bottom sheets remain, for short tasks that keep you in context: marking as bough
 | `Redesign the app…` | Sections 01 to 05, 07 and 08. |
 | `Add access keys, an API and an MCP server` | Section 04 (Claude) and the backend for 06. |
 | `Add the Chrome extension` | Section 06. |
+| `Bundle the fonts, record the redesign, update the README` | Fonts served locally; this document. |
+| `Test the new endpoints as wired, and stop the deploy moving files` | Endpoint tests; a deploy step that the new layout made harmful is removed. |
+| `Check names taken from the address before they reach a page` | Closes a markup-injection hole in the new routing. |
+| `Meet WCAG AA contrast and fix control roles` | The accessibility fixes in section 07. |
