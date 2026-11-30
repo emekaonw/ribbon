@@ -70,7 +70,7 @@ jobs:
           sed -i "s/%%RIBBON_NOTES%%/${NOTES//\//\\/}/g" web/version.json
           cat web/version.json
       - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v4
         with:
           path: web
       - id: deployment
