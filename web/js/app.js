@@ -317,7 +317,10 @@ document.addEventListener("click", async ev => {
   if (a === "claim" && it) { if (await write(() => items().doc(id).update({ status: "claimed", claimedBy: S.me, updatedAt: stamp() }))) { toast("It's yours to get. Nobody else will buy it."); confetti(40); } return; }
   if (a === "unclaim" && it) { await write(() => items().doc(id).update({ status: "idea", claimedBy: "", paidBy: "", updatedAt: stamp() })); return; }
   if (a === "bought" && it) { G.boughtSheet(it); return; }
-  if (a === "given" && it) { if (await write(() => items().doc(id).update({ given: true, givenAt: stamp(), updatedAt: stamp() }))) toast(L.isSibling(it.for) ? it.for + " can now see and rate it." : "Marked as given."); return; }
+  if (a === "given" && it) { if (await write(() => items().doc(id).update({ given: true, givenAt: stamp(), updatedAt: stamp() }))) { if (L.isSibling(it.for)) toast(it.for + " can now see and rate it."); else { toast("Marked as given. How did " + label(it.for) + " find it?"); setTimeout(() => { const i2 = byId(id); if (i2 && L.canRate(i2)) G.rateSheet(i2); }, 500); } } return; }
+  if (a === "sharepaid" && it) { const sh = L.sharesOf(it).find(s => s.p === t.dataset.p); if (!sh || !it.paidBy) return; t.disabled = true;
+    if (await write(() => S.db.collection("payments").add({ year: Number(it.year), from: sh.p, to: it.paidBy, amount: Math.round(sh.amt * 100) / 100, itemId: it.id, note: "Share of " + it.title, date: stamp().slice(0, 10), by: S.me || "", createdAt: stamp() }))) toast((sh.p === S.me ? "Your" : sh.p + "'s") + " share is marked as paid"); else t.disabled = false; return; }
+  if (a === "shareunpaid" && it) { if (await write(() => S.db.collection("payments").doc(t.dataset.pid).delete())) toast("Payment removed"); return; }
   if (a === "unbuy" && it) {
     if (!confirmTap(t, "Tap again to undo")) return;
     const before = { status: it.status, claimedBy: it.claimedBy || "", paidBy: it.paidBy || "", stage: it.stage || "", given: !!it.given, occasion: it.occasion || "", year: it.year };
@@ -490,8 +493,8 @@ document.addEventListener("submit", async ev => {
   }
   if (f.id === "boughtForm") {
     const err = $("#mErr"), price = Math.round(Number(d.price) * 100) / 100, it = byId(f.dataset.id); if (!it) return; if (!(price > 0)) { err.textContent = "Enter what was paid."; return; }
-    const was = it.status === "bought", bd = d.occasion === "birthday" && L.bdayInfo(it.for);
-    const body = Object.assign({ status: "bought", price, paidBy: d.paidBy, claimedBy: d.paidBy, updatedAt: stamp() }, bd ? { occasion: "birthday", year: bd.year } : { occasion: "christmas", year: was ? it.year : S.year });
+    const was = it.status === "bought";
+    const body = Object.assign({ status: "bought", price, paidBy: d.paidBy, claimedBy: d.paidBy, updatedAt: stamp() }, L.parseOcc(d.occasion, was ? Number(it.year) : S.year));
     if (await write(() => items().doc(it.id).update(body), err)) { closeSheet(); if (was) toast("Saved"); else wrapFx(it.for === "Parents" ? "Mum" : it.for, "Wrapped for " + label(it.for)); }
     return;
   }

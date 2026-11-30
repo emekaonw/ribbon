@@ -210,3 +210,26 @@ export function searchItems(q) {
   return S.items.filter(i => visibleToMe(i) && [i.title, i.note, i.link].join(" ").toLowerCase().includes(q)).sort((a, b) => Number(b.year) - Number(a.year)).slice(0, 40);
 }
 export function exportable(i) { if (!(S.me === i.for && isSibling(i.for))) return true; return isGiven(i) || (visibleOnOwn(i) && i.status !== "bought"); }
+
+/* What a bought gift was for: Christmas, a birthday that has just gone, or the next birthday. */
+export function occOptions(r) {
+  const out = [{ v: "christmas:" + S.year, l: "Christmas " + S.year }]; const b = bdayParts(r); if (!b) return out;
+  const t = todayDate(), y = t.getFullYear(), d = new Date(y, b.mm - 1, b.dd);
+  const lab = (dt, suf) => `${label(r)}'s birthday (${dt.getDate()} ${MONTHS[dt.getMonth()]} ${dt.getFullYear()}${suf || ""})`;
+  if (d < t) { out.push({ v: "birthday:" + y, l: lab(d, Math.round((t - d) / 864e5) <= 60 ? ", just gone" : "") }); out.push({ v: "birthday:" + (y + 1), l: lab(new Date(y + 1, b.mm - 1, b.dd)) }); }
+  else out.push({ v: "birthday:" + y, l: lab(d) });
+  return out;
+}
+export function occDefault(i) {
+  if (i.status === "bought" && i.occasion) return i.occasion + ":" + i.year;
+  const b = bdayParts(i.for);
+  if (b) {
+    const t = todayDate(), ago = Math.round((t - new Date(t.getFullYear(), b.mm - 1, b.dd)) / 864e5);
+    if (ago >= 0 && ago <= 14) return "birthday:" + t.getFullYear();
+    const bi = bdayInfo(i.for); if (bi && bi.soon && !(xmasCountdownOn() && bi.days > daysToXmas())) return "birthday:" + bi.year;
+  }
+  return "christmas:" + S.year;
+}
+export function parseOcc(v, fallbackYear) { const [o, y] = String(v || "").split(":"); return { occasion: o === "birthday" ? "birthday" : "christmas", year: Number(y) || fallbackYear || S.year }; }
+/* A payment recorded against one person's share of one gift. */
+export function sharePayment(i, p) { return S.payments.find(x => x.itemId === i.id && x.from === p); }
