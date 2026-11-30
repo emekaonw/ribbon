@@ -13,14 +13,15 @@ export const MONTHS = ["January", "February", "March", "April", "May", "June", "
 export function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } }
 
 export const S = {
-  db: null, config: null, items: [], payments: [], profiles: {}, proposals: [], prefs: {}, feedback: [], picks: [], comments: [], tokens: [],
+  db: null, config: null, items: [], payments: [], profiles: {}, proposals: [], prefs: {}, feedback: [], picks: [], comments: [], tokens: [], questions: [], answers: [],
   loaded: { config: false, items: false, payments: false, profiles: false, proposals: false, prefs: false },
   err: "", stale: false, readonly: false,
   me: null, uid: null, email: "", authReady: false, importDone: null,
   login: { step: "signin", msg: "", email: "" },
   year: Math.max(Number(store("gift-year")) || NOW_YEAR, NOW_YEAR),
   ai: null, sample: undefined, downloads: undefined, assets: undefined,
-  rankDraft: [], rateDraft: { stars: 0, tags: [] }, thanksPhoto: "", thanksPhotoId: "", fbKind: "idea"
+  rankDraft: [], rateDraft: { stars: 0, tags: [] }, thanksPhoto: "", thanksPhotoId: "", fbKind: "idea",
+  qNow: null, qRedo: null, askKind: "yesno"
 };
 
 export const label = r => r === "Parents" ? "Mum & Dad" : r;

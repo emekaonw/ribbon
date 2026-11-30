@@ -3,6 +3,8 @@ import { S, MONTHS, esc, store } from "./state.js";
 import * as L from "./logic.js";
 import { ICON, avatar } from "./ui.js";
 import { bar, backBtn } from "./views-gifts.js";
+import { myAnswers } from "./questions.js";
+import { profileAnswers } from "./views-questions.js";
 
 export const APP_VERSION = "%%RIBBON_VERSION%%";
 export const IS_DEV = /^%%/.test(APP_VERSION);
@@ -35,7 +37,7 @@ export function viewLogin() {
 const row = (href, title, sub, extra = "") => `<a class="navrow" href="${href}"><span><b>${title}</b>${sub ? `<small>${sub}</small>` : ""}</span>${extra}${ICON.right}</a>`;
 const actrow = (act, title, sub) => `<button type="button" class="navrow" data-act="${act}"><span><b>${title}</b>${sub ? `<small>${sub}</small>` : ""}</span></button>`;
 export function viewYou(push) {
-  const done = (S.prefs[S.me] || {}).profileDone, fb = S.feedback.length;
+  const done = (S.prefs[S.me] || {}).profileDone, fb = S.feedback.length, qn = myAnswers().length;
   const pushRow = push === "on" ? actrow("disablepush", "Reminders are on", "Birthdays, Christmas and replies. Tap to turn off on this phone.")
     : push === "off" ? actrow("enablepush", "Turn on reminders", "30 and 7 days before each birthday, and when someone replies.")
     : push === "install" ? `<div class="navrow static"><span><b>Reminders</b><small>On iPhone, add Ribbon to your home screen first: in Safari tap Share, then Add to Home Screen.</small></span></div>`
@@ -45,6 +47,7 @@ export function viewYou(push) {
   <section class="youhead" style="--c:var(--p-${S.me})">${avatar(S.me, "l")}<div><h2 class="display">${esc(S.me)}</h2><p class="muted">${esc(S.email)}</p></div></section>
   <section class="block"><div class="card list">
     ${row("#/profile/" + S.me, "Your sizes, likes and birthday", done ? "What the others see when they shop for you" : "Not filled in yet", done ? "" : `<span class="dot"></span>`)}
+    ${row("#/questions", "Quick questions", qn ? `${qn} answered. The others see one once they've answered it too.` : "Short ones about what you like, to help the others choose")}
     ${row("#/p/" + S.me, "Your wish list", "")}
   </div></section>
   <section class="block"><h2 class="kicker">Connect</h2><div class="card list">
@@ -104,6 +107,7 @@ export function viewProfile(r) {
   return bar(backBtn(me ? "#/you" : "#/p/" + r), "", L.canEditProfile(r) && !S.readonly ? `<a class="btn soft small" href="#/profile/${r}/edit">${ICON.edit}Edit</a>` : "") + `<div class="pad">
   <section class="youhead" style="--c:var(--p-${r})">${avatar(r, "l")}<div><h1 class="display">${me ? "Your gift profile" : esc(r)}</h1><p class="muted">${b ? `Birthday ${b.dd} ${MONTHS[b.mm - 1]}${bi && bi.soon ? ` · in ${bi.days} day${bi.days === 1 ? "" : "s"}` : ""}` : "No birthday saved"}</p></div></section>
   ${any ? group("Sizes", sizes) + group("Likes", likes) + group("Good to know", other) : `<p class="hint">No sizes or likes saved for ${me ? "you" : esc(r)} yet.</p>`}
+  ${profileAnswers(r)}
   ${L.canEditProfile(r) ? "" : `<p class="hint center">Only ${esc(r)} can change this.</p>`}</div>`;
 }
 export function viewProfileForm(r, q) {

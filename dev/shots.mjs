@@ -53,6 +53,12 @@ await nav("#/you/connect"); await shot("19-connect-claude-and-chrome", true);
 await nav("#/profile/Chioma"); await shot("20-gift-profile", true);
 await nav("#/search"); await page.fill("#srch", "lamp"); await shot("21-search");
 await nav("#/item/d10"); await tap('[data-act="bought"]'); await page.waitForTimeout(350); await shot("22-mark-as-bought-sheet");
+/* Quick questions come after everything else on the sample data, since answering changes the profile and home pages. */
+await page.keyboard.press("Escape"); await page.waitForTimeout(300);
+await nav("#/"); await tap(".qopt"); await page.waitForTimeout(300); await tap("#qw-lot"); await page.waitForTimeout(300); await page.locator(".qhome").scrollIntoViewIfNeeded(); await shot("26-question-answered-on-home");
+await nav("#/questions"); await shot("27-questions");
+await nav("#/questions/mine"); await shot("28-your-answers", true);
+await nav("#/questions/ask"); await tap('[data-act="askkind"][data-k="own"]'); await shot("29-ask-a-question");
 await open("?demo&proposal", "#/money/rules"); await shot("23-proposal-waiting", true);
 await open("?demo&tour"); await page.waitForTimeout(600); await shot("24-intro");
 await open("?demo&signedout"); await shot("25-sign-in");

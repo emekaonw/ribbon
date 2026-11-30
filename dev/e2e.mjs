@@ -51,9 +51,9 @@ await check("claim → bought → given, with the cost split on the Money page",
   await go("#/item/d19");
   await tap('[data-act="claim"]'); assert.match(await text(), /You're getting this/);
   await tap('[data-act="bought"]'); await page.fill("#m-price", "40"); await tap('#boughtForm button[type=submit]'); await settle(2600);
-  assert.match(await text(), /You bought this/); assert.match(await text(), /You £20\.00 · Dube £20\.00/);
+  assert.match(await text(), /You bought this/); assert.match(await text(), /You\s*£20\.00 · paid it\s*Dube\s*£20\.00/);
   await tap('[data-act="given"]'); assert.match(await text(), /Given to Chioma/);
-  await go("#/money"); assert.match(await text(), /Chioma owes you/, "fewest payments: Chioma, who owes most, pays me directly"); assert.match(await text(), /£19\.20/);
+  await go("#/money"); assert.match(await text(), /Dube owes you\s*£14\.80/, "each pair's balance comes from what they bought for each other, with nothing routed through a third person"); assert.match(await text(), /Chioma owes you\s*£4\.40/);
 });
 await check("a surprise I can edit: change it and the gift page shows the new details", async () => {
   await go("#/item/d21"); await tap('a[href="#/item/d21/edit"]');
@@ -86,11 +86,13 @@ await check("what the others bought for me stays hidden", async () => {
   await go("#/search"); await page.fill("#srch", "trainers"); await settle(); assert.match(await text(), /Nothing matches/);
   await go("#/money/activity"); assert.match(await text(), /Dube bought you something/); assert.doesNotMatch(await text(), /trainers|£135/i);
 });
-await check("settling up: paying what I owe clears it", async () => {
+await check("settling up: a pair's page lists what it is for, and marking it all as paid clears it", async () => {
   await page.evaluate(() => Promise.all(["d19"].map(id => window.RB.db.collection("items").doc(id).update({ status: "idea", paidBy: "", claimedBy: "", given: false })))); await go("#/money");
-  assert.match(await text(), /You owe Dube/);
-  await tap('.owe [data-act="pay"]'); await tap('#payForm button[type=submit]'); await settle(700);
-  assert.doesNotMatch(await text(), /You owe Dube/);
+  assert.match(await text(), /You owe Dube\s*£5\.20/);
+  await tap('a.owe[href="#/money/with/Dube"]'); assert.match(await text(), /Still to pay[\s\S]*Leather card wallet, tan[\s\S]*You owe Dube/i);
+  await tap('[data-act="pairall"]'); assert.match(await page.innerText('[data-act="pairall"]'), /Tap again/); assert.match(await text(), /£5\.20/, "one tap only arms it");
+  await tap('[data-act="pairall"]'); await settle(500); assert.match(await text(), /You and Dube are square/);
+  await go("#/money"); assert.doesNotMatch(await text(), /You owe Dube/);
 });
 
 await check("rating a gift and saying thanks", async () => {
@@ -156,8 +158,43 @@ await check("a key for Claude is shown once, then listed and revocable", async (
   await tap('[data-act="revokekey"]'); await tap('[data-act="revokekey"]'); assert.match(await text(), /No keys yet/);
 });
 
+const hash = () => page.evaluate(() => location.hash), qtext = () => page.innerText(".qtext");
+await check("a quick question on the home page: answer in place, say how much it matters, see the others, then the next one", async () => {
+  await go("#/"); assert.strictEqual(await qtext(), "How do you mostly listen to music at home?");
+  assert.doesNotMatch(await page.innerText(".qhome"), /Chioma|Dube|asked/i, "nothing says who wrote it, or what the others said");
+  await tap(".qopt"); assert.strictEqual(await page.evaluate(() => document.activeElement.id), "qNext", "focus moves to the next step");
+  assert.match(await page.innerText(".qmine"), /Phone or a speaker/); assert.match(await page.innerText(".qothers"), /Dube\s*Phone or a speaker[\s\S]*Chioma\s*Records or CDs/);
+  await tap("#qw-lot"); assert.strictEqual(await page.getAttribute("#qw-lot", "aria-pressed"), "true");
+  assert.strictEqual((await page.evaluate(() => window.RB.db.doc("answers/ask1__Emeka").get().then(s => s.data()))).weight, "lot");
+  await tap("#qNext"); assert.match(await qtext(), /Something useful, or a treat/);
+  await tap("#qSkip"); assert.match(await qtext(), /room at home/, "a skipped question goes to the back");
+  await tap('[data-act="qhide"]'); assert.ok(!(await has(".qhome")), "hidden for today");
+});
+await check("answers on a gift profile unlock as I answer the same questions, and mine can be changed", async () => {
+  await go("#/profile/Chioma"); assert.strictEqual(await page.locator(".qfacts > div").count(), 4);
+  assert.match(await page.innerText(".qfacts > div:first-child"), /Clothes as a present\?\s*Only ones I've picked\s*Matters a lot/); assert.match(await text(), /5 more answers from Chioma/);
+  assert.doesNotMatch(await text(), /Plenty|Yes, more please/, "what I haven't answered stays hidden");
+  await go("#/questions"); assert.match(await qtext(), /room at home/); await tap("#qo-1"); assert.match(await page.innerText(".qothers"), /Chioma\s*Plenty/);
+  await go("#/profile/Chioma"); assert.strictEqual(await page.locator(".qfacts > div").count(), 5); assert.match(await text(), /4 more answers from Chioma/);
+  await go("#/profile/Mum"); assert.ok(!(await has(".qprofile")), "parents aren't asked");
+  await go("#/questions/mine"); await tap('.qrow[href="#/questions/q/clothes"]'); await tap("#qRedo"); await tap("#qo-2"); assert.match(await page.innerText(".qmine"), /Please don't/);
+  await tap("#qNext"); assert.strictEqual(await hash(), "#/questions/mine"); assert.match(await text(), /Clothes as a present\?\s*Please don't/);
+  await go("#/questions/q/plants"); assert.match(await text(), /isn't here/, "a question I haven't answered can't be opened by address");
+});
+await check("asking my own question: checked, mine to answer first, and withdrawable until someone answers", async () => {
+  await go("#/questions"); await tap('a[href="#/questions/ask"]'); await tap("#askForm button[type=submit]"); assert.match(await page.innerText("#askErr"), /in full/);
+  await page.fill("#ask-t", "Be surprised, or get what you asked for?"); await tap("#askForm button[type=submit]"); assert.match(await page.innerText("#askErr"), /already being asked/);
+  await page.fill("#ask-t", "Do you wear a watch?"); await tap("#askForm button[type=submit]");
+  assert.strictEqual(await hash(), "#/questions"); assert.strictEqual(await qtext(), "Do you wear a watch?"); assert.deepStrictEqual(await page.locator(".qopt").allInnerTexts(), ["Yes", "No"]);
+  await go("#/questions/mine"); assert.match(await text(), /Asked by you[\s\S]*Do you wear a watch\?[\s\S]*Nobody else has answered it yet/i);
+  await tap('[data-act="qdel"]'); await tap('[data-act="qdel"]'); assert.doesNotMatch(await text(), /wear a watch/);
+  await go("#/questions/ask"); await page.fill("#ask-t", "Where would you put a new picture?"); await tap('[data-act="askkind"][data-k="own"]');
+  await page.fill("#ask-o1", "Living room"); await page.fill("#ask-o2", "Bedroom"); await page.fill("#ask-o3", "Nowhere, the walls are full"); await tap("#askForm button[type=submit]");
+  assert.deepStrictEqual(await page.locator(".qopt").allInnerTexts(), ["Living room", "Bedroom", "Nowhere, the walls are full"]);
+});
+
 await check("an address with markup in it shows 'not here' and injects nothing", async () => {
-  for (const h of ['#/profile/%22%3E%3Cimg%20src%3Dx%20onerror%3D%22window.pwned%3D1%22%3E', '#/p/%3Cimg%20src%3Dx%20onerror%3Dwindow.pwned%3D1%3E', '#/item/%3Cimg%20src%3Dx%20onerror%3Dwindow.pwned%3D1%3E/edit', '#/profile/%3Cb%3Ex/edit', '#/add?for=%22%3E%3Cimg%20src%3Dx%20onerror%3Dwindow.pwned%3D1%3E&title=%3Cimg%20src%3Dx%20onerror%3Dwindow.pwned%3D1%3E&link=javascript:window.pwned%3D1']) {
+  for (const h of ['#/questions/q/%22%3E%3Cimg%20src%3Dx%20onerror%3D%22window.pwned%3D1%22%3E', '#/profile/%22%3E%3Cimg%20src%3Dx%20onerror%3D%22window.pwned%3D1%22%3E', '#/p/%3Cimg%20src%3Dx%20onerror%3Dwindow.pwned%3D1%3E', '#/item/%3Cimg%20src%3Dx%20onerror%3Dwindow.pwned%3D1%3E/edit', '#/profile/%3Cb%3Ex/edit', '#/add?for=%22%3E%3Cimg%20src%3Dx%20onerror%3Dwindow.pwned%3D1%3E&title=%3Cimg%20src%3Dx%20onerror%3Dwindow.pwned%3D1%3E&link=javascript:window.pwned%3D1']) {
     await go(h); assert.strictEqual(await page.evaluate(() => window.pwned), undefined, h); assert.strictEqual(await page.locator('#view img[src="x"]').count(), 0, h);
   }
   assert.strictEqual(await page.inputValue("#f-title"), "<img src=x onerror=window.pwned=1>", "shared text is kept as text"); assert.strictEqual(await page.inputValue("#f-link"), "");
@@ -177,6 +214,17 @@ await check("her surprises can't be reached by address, search, money or the hom
   await go("#/search"); await page.fill("#srch", "bag"); await settle(); assert.match(await text(), /Nothing matches/);
   await go("#/"); assert.doesNotMatch(await text(), /claimed so far|vase|weekend bag/i);
   await go("#/item/d15"); assert.doesNotMatch(await text(), /Nobody's getting|Claimed|Talk it over/i); assert.match(await text(), /You won't see whether someone's getting this/);
+});
+
+await check("a question a sibling has just asked isn't shown straight away, and never says who asked", async () => {
+  await page.evaluate(() => window.RB.db.collection("questions").add({ text: "Do you wear a watch?", options: ["Yes", "No"], by: "Emeka", createdAt: new Date().toISOString() })); await settle();
+  await go("#/questions"); assert.match(await qtext(), /One big present or a few small ones/, "the next question is still the one that was coming anyway");
+  let turnedUp = 0;
+  for (let k = 1; k <= 3 && !turnedUp; k++) { await tap(".qopt"); await tap("#qNext"); if ((await qtext()) === "Do you wear a watch?") turnedUp = k; }
+  assert.ok(turnedUp, "it turns up within three answers"); assert.doesNotMatch(await text(), /Emeka/);
+  await tap(".qopt"); assert.match(await page.innerText(".qothers"), /Emeka\s*Hasn't answered yet/); assert.doesNotMatch(await text(), /asked by/i);
+  await go("#/questions/mine"); assert.match(await text(), /Asked by you[\s\S]*How do you mostly listen to music/i); assert.doesNotMatch(await text(), /Asked by you[\s\S]*wear a watch/i, "only my own questions are listed as mine");
+  assert.ok(!(await has('[data-act="qdel"]')), "Dube has answered mine, so it can't be withdrawn");
 });
 
 console.log("Signed in as Dube");

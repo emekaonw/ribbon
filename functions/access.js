@@ -70,6 +70,14 @@ function profile(prefs, person) {
   if (p.text) out.notes = p.text;
   return out;
 }
+/* Quick answers about taste. As in the app, you see someone's answer only once you've answered the same question,
+   and who wrote a question is never passed on. */
+function quickAnswers(viewer, answers, person) {
+  const real = a => a && Number.isInteger(a.pick) && a.answer && PEOPLE.includes(a.by);
+  const all = (answers || []).filter(real), mine = new Set(all.filter(a => a.by === viewer).map(a => a.q));
+  const theirs = all.filter(a => a.by === person), seen = theirs.filter(a => person === viewer || mine.has(a.q));
+  return { seen: seen.map(a => Object.assign({ question: a.text || "", answer: a.answer }, a.weight === "lot" ? { matters: "a lot" } : a.weight === "little" ? { matters: "not much" } : {})), locked: theirs.length - seen.length };
+}
 function birthday(prefs, person, today) {
   const b = ((prefs || {})[person] || {}).birthday; if (!/^\d{2}-\d{2}$/.test(b || "")) return null;
   const [mm, dd] = b.split("-").map(Number); return { month: mm, day: dd, days_away: daysUntil(mm, dd, today) };
@@ -80,7 +88,8 @@ function people(viewer, world, today) {
 /* Everything needed to choose a present for one person. */
 function brief(viewer, world, person, today) {
   const year = today.y, total = budgetFor(world.config, world.items, person, year, today), spent = round2(spentIn(world.items, person, year)), mine = person === viewer;
-  return {
+  const qa = quickAnswers(viewer, world.answers, person);
+  return Object.assign({
     person, relation: mine ? "you" : isSibling(person) ? "sibling" : "parent", year,
     birthday: birthday(world.prefs, person, today), days_to_christmas: daysUntil(12, 25, today),
     profile: profile(world.prefs, person),
@@ -90,7 +99,7 @@ function brief(viewer, world, person, today) {
     past_gifts: pastGiftsFor(viewer, world.items, person).filter(g => g.year < year || g.status === "given"),
     note: mine ? "This is your own wish list. What the others are planning for you is hidden, here as in the app."
       : isSibling(person) ? `"wish list" items are what ${person} asked for; "surprise" items are ideas ${person} cannot see. New ideas you add are saved as surprises.` : `Everyone except ${person} can see and add to this list.`
-  };
+  }, isSibling(person) ? { quick_answers: qa.seen } : {}, qa.locked ? { quick_answers_locked: `${qa.locked} more, shown once ${viewer} answers the same questions in Ribbon.` } : {});
 }
 
 /* ---------- adding an idea ---------- */
@@ -120,4 +129,4 @@ function duplicateOf(viewer, items, item, year) {
   return items.find(i => i.for === item.for && inList(i, year) && canSee(viewer, i) && (similar(i.title, item.title) || (item.link && i.link === item.link))) || null;
 }
 
-module.exports = { TARGETS, label, canSee, describe, giftsFor, pastGiftsFor, search, cfgFor, budgetFor, people, brief, newItem, whereItWent, duplicateOf, visibleOnOwn, isGiven };
+module.exports = { TARGETS, label, canSee, describe, giftsFor, pastGiftsFor, search, cfgFor, budgetFor, people, brief, quickAnswers, newItem, whereItWent, duplicateOf, visibleOnOwn, isGiven };

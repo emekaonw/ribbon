@@ -388,6 +388,36 @@ code { padding: 1px 6px; border-radius: 6px; background: var(--soft); font: 13px
 .vote { padding: 4px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); font: 600 13px var(--body); }
 .vote[aria-pressed="true"] { border-color: var(--accent); background: var(--accent); color: var(--accent-ink); }
 
+/* ---------- quick questions: one card, used on the home page and in the deck ---------- */
+.qcard { display: grid; gap: 16px; padding: 20px; }
+.qcard.qin { animation: qin .24s ease both; }
+@keyframes qin { from { opacity: 0; transform: translateX(16px); } }
+.qtext { font: 400 26px/1.15 var(--display); text-wrap: balance; }
+.qtext:focus { outline: none; }
+.qopts { display: grid; gap: 8px; }
+.qopt { min-height: 50px; padding: 12px 16px; border: 1px solid var(--line); border-radius: 14px; background: transparent; color: var(--ink); font: 600 15px/1.3 var(--body); text-align: left; transition: transform .12s ease, background .12s ease; }
+.qopt:hover { background: var(--soft); } .qopt:active { transform: scale(.98); }
+.qopt[aria-pressed="true"] { border-color: var(--ink); background: var(--ink); color: var(--bg); }
+.qfoot { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.qfoot .btn.ghost { margin-left: -14px; color: var(--muted); }
+.qcard.done .qfoot .btn { flex: 1; }
+.qmine { display: flex; align-items: center; gap: 10px; font-size: 16px; } .qmine b { flex: 1; font-weight: 600; } .qmine .linkbtn { font-size: 14px; }
+.qtick { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); font-size: 14px; flex: none; }
+.qweight { display: grid; gap: 8px; }
+.qothers { display: grid; gap: 10px; margin: 0; padding: 14px 0 0; border-top: 1px solid var(--line); list-style: none; }
+.qothers li { display: flex; align-items: center; gap: 10px; font-size: 14.5px; }
+.qothers li > span:last-child { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; min-width: 0; } .qothers b { font-weight: 600; } .qothers i { font-style: normal; color: var(--muted); }
+.chip.qw { padding: 2px 8px; background: var(--soft); color: var(--muted); font-size: 11.5px; box-shadow: none; } .chip.qw.lot { background: var(--gold-soft); color: var(--gold); }
+.qhome .blockhead { align-items: center; margin-bottom: 4px; } .qhome .x { margin-right: -8px; }
+.qrow { display: flex; align-items: center; gap: 12px; padding: 14px 16px; color: var(--ink); text-decoration: none; }
+.qrow > span { flex: 1; display: grid; gap: 3px; min-width: 0; } .qrow > svg { font-size: 18px; color: var(--muted); }
+.qrow b { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 15px; font-weight: 600; line-height: 1.35; } .qrow small { font-size: 13px; line-height: 1.4; color: var(--muted); }
+.qfacts { padding: 4px 16px; }
+.qfacts > div { display: grid; gap: 2px; padding: 12px 0; } .qfacts > div + div { border-top: 1px solid var(--line); }
+.qfacts span { font-size: 13.5px; line-height: 1.4; color: var(--muted); } .qfacts b { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 15px; font-weight: 600; }
+.qprofile .aside { margin-top: 10px; } .qprofile .aside b { font-weight: 600; }
+.askopts { display: grid; gap: 8px; margin-top: 12px; }
+
 /* ---------- intro and celebrations ---------- */
 .intro-scrim { position: fixed; inset: 0; z-index: 40; display: grid; place-items: end center; background: rgba(20, 22, 19, .55); animation: fade .2s ease both; }
 .introcard { display: grid; justify-items: center; gap: 10px; width: min(100%, 460px); padding: 28px 24px calc(24px + var(--safe-b)); border-radius: 28px 28px 0 0; background: var(--bg); text-align: center; animation: up .26s cubic-bezier(.2, .9, .3, 1) both; }

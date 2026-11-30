@@ -125,11 +125,11 @@ Bottom sheets remain, for short tasks that keep you in context: marking as bough
 **After.** One idea carried through: a quiet, image-led shop.
 
 - **Colour.** Warm paper background, white surfaces, near-black text, one green accent for actions. Gold only for "most wanted" and dates. Each person keeps their own colour, used for their avatar and nowhere else.
-- **Type.** Instrument Serif for headings and large numbers, Figtree for everything else. Both are bundled, so the app looks the same offline.
+- **Type.** Fraunces for headings and large numbers, Figtree for everything else. Both are bundled, so the app looks the same offline. The redesign shipped with Instrument Serif; Dube swapped in Fraunces after it merged, and the Chrome extension still uses Instrument Serif.
 - **Shape.** Cards have no borders, only a soft shadow on paper. Buttons are pills. One primary button per screen.
 - **Motion.** Kept the two moments that mark something happening (the wrapped box when a gift is bought, confetti when everyone is square) and the optional snow on the home page. Everything respects reduced-motion settings.
 - **Dark mode** follows the phone.
-- **Accessibility.** An automated WCAG 2.1 AA audit (`dev/a11y.mjs`, axe-core) runs over 20 screens in light and dark and reports nothing. Getting there meant darkening the secondary text (it sat at 4.45:1, just under the 4.5:1 line), darkening Mum's mustard, and switching avatar initials to dark text in dark mode. An automated audit covers contrast, labels and roles; it does not replace trying the app with a screen reader, which has not been done.
+- **Accessibility.** An automated WCAG 2.1 AA audit (`dev/a11y.mjs`, axe-core) runs over 27 screens and states in light and dark and reports nothing. Getting there meant darkening the secondary text (it sat at 4.45:1, just under the 4.5:1 line), darkening Mum's mustard, and switching avatar initials to dark text in dark mode. An automated audit covers contrast, labels and roles; it does not replace trying the app with a screen reader, which has not been done.
 
 | Sign in | First-run intro | Your own list |
 |---|---|---|
@@ -138,15 +138,37 @@ Bottom sheets remain, for short tasks that keep you in context: marking as bough
 ## 08 Under the surface
 
 - **Pages have addresses.** `#/p/Chioma`, `#/item/…`, `#/money/rules`. The back button and links work without the custom history code the old app needed.
-- **The rules are separate from the screens.** Who can see what, budgets, carry-over and who-owes-whom live in `web/js/logic.js` with no screen code, covered by unit tests. The single HTML file became a stylesheet and seven modules, still with no build step.
-- **Tests.** 12 before, all on the backend. Now 39 unit tests (including the new endpoints run against a stand-in database), 24 browser checks of the main journeys and actions (`dev/e2e.mjs`), 10 checks of the extension, an accessibility audit, and a check of the MCP server against the official client. Several exist only to prove a surprise cannot leak: by address, by search, through Money, through a key. One was added after a review of the new routing found that a crafted profile link could inject markup; it now fails if that ever returns. Widening the checks to every action also caught a feedback box that kept its text after sending.
+- **The rules are separate from the screens.** Who can see what, budgets, carry-over and who-owes-whom live in `web/js/logic.js` with no screen code, covered by unit tests. The single HTML file became a stylesheet and nine modules, still with no build step.
+- **Tests.** 12 before, all on the backend. Now 47 unit tests (including the new endpoints run against a stand-in database), 28 browser checks of the main journeys and actions (`dev/e2e.mjs`), 10 checks of the extension, an accessibility audit, and a check of the MCP server against the official client. Several exist only to prove a surprise cannot leak: by address, by search, through Money, through a key. One was added after a review of the new routing found that a crafted profile link could inject markup; it now fails if that ever returns. Widening the checks to every action also caught a feedback box that kept its text after sending.
 - **Demo mode.** Opening the app with `?demo` runs it on sample data in the browser, with no account. It is what the screenshots use, and it can be linked from a portfolio.
+
+## 09 The gift profile was a form you filled in once
+
+**Before.** What the others knew about your taste came from one form: sizes, favourite colours, a notes box. It was filled in at sign-up and rarely again, and it had nowhere to say how you like to be given things.
+
+**After (new).** Quick questions, in the spirit of the ones OkCupid used to ask. One at a time, two to four answers, one tap. *Something to unwrap, or something to do? Clothes as a present? Is there room at home for more things?* There are 36 to start with, broadest first, and none of them points at a particular present.
+
+- **Answered in place.** One question sits on the home page under "For you". Tap an answer and the card turns over: your answer, how much it matters to you, and what the other two said. *Next question* brings the next one in. Skipping costs nothing; the question goes to the back. The full deck is under **You**.
+- **How much it matters is two buttons, not a text box.** *Not much* or *A lot*, optional. On a profile, what matters a lot is listed first and marked.
+- **You see an answer once you've answered it too.** A sibling's profile shows the answers you have unlocked and counts the rest. Everyone gets the questions in the same order, so the three of you overlap early. Claude follows the same rule, in the app and over MCP: it is told only the answers its user can see.
+- **Anyone can ask.** Yes or no by default, or up to four answers of your own. The question goes to all three of you with no name on it, and looks like any other.
+
+**Not tipping them off.** A question written with a present in mind can give the present away twice: by its wording and by when it appears. For wording, the form says so at the point of writing: ask about taste, not the thing. For timing, someone else's question is held back until you have answered one to three others, or until the next day, then arrives as the next question in the queue. This gives deniability, not secrecy. With three people, a pointed question still points.
+
+| On the home page | Answered | The deck |
+|---|---|---|
+| ![](after/01-home-who-are-you-shopping-for.png) | ![](after/26-question-answered-on-home.png) | ![](after/27-questions.png) |
+
+| On a profile | Your answers | Asking your own |
+|---|---|---|
+| ![](after/20-gift-profile.png) | ![](after/28-your-answers.png) | ![](after/29-ask-a-question.png) |
 
 ## What is not done
 
 - **Nothing is deployed.** The key, API and MCP functions are tested against a stand-in database and the official MCP client, but have not run on Firebase. The Claude connector has not been added to a real Claude account.
 - **Nobody has used it.** The counts above describe the screens, not people. The first real test is whether Dube and Chioma can find and claim a gift without being shown how.
-- **Open questions.** Whether removing the status filters holds up on a list of thirty. Whether "Chioma owes you" is confusing when the purchase was shared with Dube (the app settles in the fewest payments, which can route money through a third person). Whether the edit rule is too strict when a buyer wants to fix someone else's link.
+- **Quick questions are a first version.** Parents aren't asked, because they don't use the app. Answers are dated but never asked again, so "is there room at home?" will go stale. Nothing rewrites a pointed question for you. And the "answer it to see it" rule is kept by the app and the server's replies, as surprises are, not by the database.
+- **Open questions.** Whether anyone answers after the first week. Whether hiding an answer until you have answered too gets more answers, or just keeps a useful one from the person about to buy. Whether a question card belongs under "For you" or above it. Whether removing the status filters holds up on a list of thirty. Whether "Chioma owes you" is confusing when the purchase was shared with Dube (the app settles in the fewest payments, which can route money through a third person). Whether the edit rule is too strict when a buyer wants to fix someone else's link.
 
 ## Changes, in order
 
@@ -161,3 +183,4 @@ Bottom sheets remain, for short tasks that keep you in context: marking as bough
 | `Test the new endpoints as wired, and stop the deploy moving files` | Endpoint tests; a deploy step that the new layout made harmful is removed. |
 | `Check names taken from the address before they reach a page` | Closes a markup-injection hole in the new routing. |
 | `Meet WCAG AA contrast and fix control roles` | The accessibility fixes in section 07. |
+| `Add quick questions about what people like` | Section 09. |

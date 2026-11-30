@@ -38,7 +38,8 @@ function inboxHtml() {
       <button type="button" class="x" data-act="dismiss" data-k="${esc(t.k)}" aria-label="Dismiss">${ICON.close}</button>
     </div>`).join("")}</div>${tasks.length > 3 && !S.inboxAll ? `<button type="button" class="linkbtn" data-act="inboxall">Show ${tasks.length - 3} more</button>` : ""}</section>`;
 }
-export function viewPeople() {
+/* extra: the quick question, built by views-questions.js and passed in so this file needn't import it. */
+export function viewPeople(extra = "") {
   const others = RECIPS.filter(r => r !== S.me);
   const season = L.inXmasSeason() && todayDate().getMonth() !== 0;
   const mine = L.shownItems(S.me).filter(i => !L.isGiven(i)).length;
@@ -52,7 +53,7 @@ export function viewPeople() {
   <nav class="people" aria-label="Whose list">${others.map(r => personTile(r, season)).join("")}</nav>
   ${pg ? `<p class="progress"><b>${pg.done.length} of ${pg.others.length}</b> sorted for Christmas${stages ? `<span> · ${stages}</span>` : ""}</p>` : ""}
   <a class="merow" href="#/p/${S.me}" style="--c:var(--p-${S.me})">${avatar(S.me, "m")}<span><b>Your wish list</b><small>${mine ? `${mine} idea${mine === 1 ? "" : "s"} for the others to choose from` : "Tell the others what you'd like"}</small></span>${ICON.right}</a>
-  ${inboxHtml()}`;
+  ${inboxHtml()}${extra}`;
 }
 
 /* ---------- switching person without going home ---------- */

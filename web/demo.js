@@ -6,11 +6,19 @@ const q = new URLSearchParams(location.search);
 const ME = ["Emeka", "Dube", "Chioma"].find(n => n.toLowerCase() === String(q.get("demo") || "").toLowerCase()) || "Emeka";
 const img = name => new URL("demo/img/" + name + ".svg", location.href).href;
 const Y = new Date().getFullYear();
-const at = (d = 0) => new Date(Date.now() - d * 864e5).toISOString();
+/* One "now" for the whole seed, so things made on the same day share a timestamp and lists keep the order written here. */
+const NOW = Date.now();
+const at = (d = 0) => new Date(NOW - d * 864e5).toISOString();
 
 let n = 0;
 const item = (o) => Object.assign({ id: "d" + (++n), year: Y, status: "idea", link: "", price: null, note: "", mostWanted: false, claimedBy: "", paidBy: "", addedBy: o.for === "Mum" || o.for === "Dad" ? "Emeka" : o.for, createdAt: at(20), updatedAt: at(2) }, o);
 const shop = (host, slug) => "https://www." + host + "/p/" + slug;
+
+const MUSIC = { text: "How do you mostly listen to music at home?", options: ["Phone or a speaker", "Headphones", "Records or CDs", "I don't much"], by: "Chioma", createdAt: at(3) };
+/* Answers keep the wording they were given to, so they are written out here: this file is also the old app's backend
+   for the "before" screenshots (dev/before.mjs), and must not import anything from the new one. */
+const ans = (q, by, text, answer, pick, weight, days) => ({ id: q + "__" + by, data: { q, by, pick, text, answer, weight, at: at(days), updatedAt: at(days) } });
+const QT = { unwrap: "Something to unwrap, or something to do?", surprise: "Be surprised, or get what you asked for?", big: "One big present or a few small ones?", clothes: "Clothes as a present?" };
 
 const SEED = {
   config: [{ id: "main", data: { history: [{ fromYear: 0, carry: true,
@@ -74,6 +82,17 @@ const SEED = {
   ],
   feedback: [{ id: "f1", data: { kind: "idea", text: "It would help to see a photo of each idea in the list.", by: "Chioma", at: at(9), status: "planned", votes: { Dube: true } } }],
   meta: [{ id: "import", data: { by: "Dube", at: at(200) } }],
+  /* Chioma has a record player in mind for Dube (d13), so she asked how people listen to music rather than whether he owns one. */
+  questions: [{ id: "ask1", data: MUSIC }],
+  answers: [
+    ans("unwrap-or-do", "Chioma", QT.unwrap, "Something to do", 1, "lot", 12), ans("surprise-or-list", "Chioma", QT.surprise, "Surprise me", 0, "", 12), ans("clothes", "Chioma", QT.clothes, "Only ones I've picked", 1, "lot", 11),
+    ans("home-space", "Chioma", "Is there room at home for more things?", "Plenty", 0, "", 11), ans("scented", "Chioma", "Scented things: candles, perfume, bath stuff?", "Only scents I already know", 1, "", 9),
+    ans("gift-cards", "Chioma", "Are gift cards a good present?", "I'd rather not", 2, "little", 9), ans("plants", "Chioma", "Can you keep a plant alive?", "Yes, more please", 0, "", 8),
+    ans("class", "Chioma", "Would you take a class to learn something new?", "Sign me up", 0, "lot", 8), ans("ask1", "Chioma", MUSIC.text, "Records or CDs", 2, "", 3),
+    ans("unwrap-or-do", "Dube", QT.unwrap, "Something to unwrap", 0, "", 10), ans("big-or-small", "Dube", QT.big, "One big one", 0, "lot", 10), ans("clothes", "Dube", QT.clothes, "Please don't", 2, "lot", 10),
+    ans("tech", "Dube", "Tech and gadgets?", "Love a gadget", 0, "", 7), ans("tea-coffee", "Dube", "Tea or coffee?", "Coffee", 1, "lot", 7), ans("ask1", "Dube", MUSIC.text, "Phone or a speaker", 0, "", 2),
+    ans("unwrap-or-do", "Emeka", QT.unwrap, "Either", 2, "", 6), ans("surprise-or-list", "Emeka", QT.surprise, "A bit of both", 2, "", 6), ans("big-or-small", "Emeka", QT.big, "A few small ones", 1, "little", 5), ans("clothes", "Emeka", QT.clothes, "Yes, I trust you", 0, "", 5)
+  ],
   accessTokens: []
 };
 

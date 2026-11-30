@@ -1,6 +1,6 @@
 /* Ribbon as an MCP server: lets Claude (or any MCP client) read the family's lists and save gift ideas.
    This file is the protocol and the tools only. It is handed a `ctx` by index.js:
-     { viewer, today, world(): Promise<{items, prefs, config}>, addItem(body): Promise<id> }
+     { viewer, today, world(): Promise<{items, prefs, config, answers}>, addItem(body): Promise<id> }
    Transport: Streamable HTTP, stateless, plain JSON responses (no SSE stream is offered). */
 const A = require("./access");
 const { RECIPS } = require("./lib");
@@ -19,7 +19,7 @@ const TOOLS = [
     inputSchema: { type: "object", properties: {}, additionalProperties: false }, annotations: { readOnlyHint: true },
     run: async (ctx) => ({ you: ctx.viewer, year: ctx.today.y, people: A.people(ctx.viewer, await ctx.world(), ctx.today) }) },
   { name: "get_gift_brief", title: "Get a gift brief",
-    description: "Everything needed to choose a present for one person: sizes, likes and dislikes, birthday, budget left this year, the ideas already on their list (and who is getting what), and past gifts with how they were rated. Call this before recommending anything.",
+    description: "Everything needed to choose a present for one person: sizes, likes and dislikes, their quick answers about taste (with how much each matters to them), birthday, budget left this year, the ideas already on their list (and who is getting what), and past gifts with how they were rated. Call this before recommending anything.",
     inputSchema: { type: "object", properties: { person }, required: ["person"], additionalProperties: false }, annotations: { readOnlyHint: true },
     run: async (ctx, a) => A.brief(ctx.viewer, await ctx.world(), needPerson(a.person), ctx.today) },
   { name: "search_gifts", title: "Search every list",

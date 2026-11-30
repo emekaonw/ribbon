@@ -5,6 +5,8 @@ import { ICON, toast, closeSheet, sheetOpen, takeSkipPop, go, confetti, wrapFx, 
 import * as G from "./views-gifts.js";
 import * as M from "./views-money.js";
 import * as Y from "./views-you.js";
+import * as Q from "./questions.js";
+import * as QV from "./views-questions.js";
 
 const $ = s => document.querySelector(s);
 const RB = () => window.RB;
@@ -18,7 +20,7 @@ function parse() {
 /* nav: show the bottom tabs. form: don't redraw when data changes underneath, or typing would be lost. */
 function resolve({ seg, q }) {
   const [a, b, c] = seg;
-  if (!a) return { name: "people", tab: "gifts", nav: true, html: G.viewPeople };
+  if (!a) return { name: "people", tab: "gifts", nav: true, html: () => G.viewPeople(QV.homeQuestion()) };
   if (a === "p" && b) return { name: "person", tab: "gifts", nav: true, html: () => G.viewPerson(b, c || "wish") };
   if (a === "item" && b && c === "edit") return { name: "itemform", form: true, html: () => G.viewItemForm(b, q) };
   if (a === "item" && b) return { name: "item", id: b, html: () => G.viewItem(b) };
@@ -35,6 +37,10 @@ function resolve({ seg, q }) {
   if (a === "you" && b === "password") return { name: "password", form: true, html: Y.viewPassword };
   if (a === "you" && b === "connect") return { name: "connect", html: () => Y.viewConnect(RB().endpoints || { mcp: "", api: "" }) };
   if (a === "you") return { name: "you", tab: "you", nav: true, html: () => Y.viewYou(pushState()) };
+  if (a === "questions" && b === "ask") return { name: "askform", form: true, html: QV.viewAsk };
+  if (a === "questions" && b === "mine") return { name: "myanswers", html: QV.viewMine };
+  if (a === "questions" && b === "q" && c) return { name: "question", html: () => QV.viewDeck(c) };
+  if (a === "questions" && !b) return { name: "questions", html: () => QV.viewDeck() };
   if (a === "search") return { name: "search", form: true, html: G.viewSearch };
   if (a === "feedback") return { name: "feedback", form: true, html: Y.viewFeedback };
   return { name: "notfound", html: () => G.notFound() };
@@ -85,6 +91,7 @@ function render(opts = {}) {
   $("#navdot").hidden = !L.needsMyOk(L.openProposal());
   if (!changed && r.form && !opts.force) return;
   S.pushPrompt = pushPrompt();
+  if (changed) { S.qNow = null; S.qRedo = null; }   /* a question kept on screen after answering is let go when the page changes */
   const keep = changed ? null : snapshotInputs(view);
   view.innerHTML = r.html();
   view.className = "view v-" + r.name + (changed && !replacing ? " enter" : "");
@@ -212,10 +219,11 @@ async function aiIdeas(r, hint) {
   const bi = L.budgetInfo(r), sp = L.spendFor(r), bd = L.bdayInfo(r);
   const prompt = `You help a UK family pick presents. Suggest 6 specific gift ideas for ${r} (${L.isSibling(r) ? "an adult sibling" : "a parent"}).
 Use their sizes and favourites, their wish list, and especially how they rated past gifts: lean towards what scored 4-5 stars and away from what scored 1-2 or was tagged "Not my style", "Wrong size" or "Already had one".
-Avoid anything in their "Not keen on" list. Do not repeat anything already on the wish list or already given.${bd && bd.soon ? ` Their birthday is in ${bd.days} days, so birthday-appropriate ideas are welcome.` : ""} Mix price points, mostly within the budget left. Prices in GBP, rough.${hint ? `\nThe person asking added this steer, which takes priority: "${hint.replace(/["\n]/g, " ")}"` : ""}
+Respect their quick answers about taste, most of all the ones marked as mattering a lot. Avoid anything in their "Not keen on" list. Do not repeat anything already on the wish list or already given.${bd && bd.soon ? ` Their birthday is in ${bd.days} days, so birthday-appropriate ideas are welcome.` : ""} Mix price points, mostly within the budget left. Prices in GBP, rough.${hint ? `\nThe person asking added this steer, which takes priority: "${hint.replace(/["\n]/g, " ")}"` : ""}
 Return ONLY a JSON array of 6 objects: {"title": short product or experience name, "why": one sentence linking it to their tastes, "price_gbp": number, "where": a UK shop or "experience"}.
 
 Profile (sizes, likes, dislikes, birthday): ${L.profileText(r)}
+Quick answers about their taste: ${Q.answersText(r)}
 Budget left this year: £${Math.max(0, bi.total - sp.bought).toFixed(0)} of £${bi.total.toFixed(0)}
 Wish list: ${JSON.stringify(wish).slice(0, 4000)}
 Past gifts and ratings: ${JSON.stringify(past).slice(0, 4000)}
@@ -318,7 +326,7 @@ document.addEventListener("click", async ev => {
     if (!S.downloads) { toast("Downloads aren't available here."); return; }
     try {
       const out = { exportedAt: stamp(), from: "ribbon", collections: {} };
-      for (const c of ["items", "payments", "prefs", "proposals", "picks", "comments", "feedback", "profiles"]) { const s = await S.db.collection(c).get(); out.collections[c] = s.docs.map(d => ({ id: d.id, data: d.data() })); }
+      for (const c of ["items", "payments", "prefs", "proposals", "picks", "comments", "feedback", "profiles", "questions", "answers"]) { const s = await S.db.collection(c).get(); out.collections[c] = s.docs.map(d => ({ id: d.id, data: d.data() })); }
       const cfgDoc = await S.db.doc("config/main").get(); out.collections.config = cfgDoc.exists ? [{ id: "main", data: cfgDoc.data() }] : [];
       await S.downloads.save({ filename: "ribbon-backup-" + stamp().slice(0, 10) + ".json", data: JSON.stringify(out, null, 1) });
       toast("Backup saved");
@@ -405,6 +413,34 @@ document.addEventListener("click", async ev => {
     return;
   }
 
+  /* quick questions */
+  const focusOn = sel => { const el = $(sel); if (el) el.focus({ preventScroll: true }); };
+  const nextIn = () => { render(); const c = $(".qcard"); if (c) c.classList.add("qin"); focusOn("#qText"); };
+  if (a === "qpick") {
+    const qu = Q.questionById(t.dataset.q), n = Number(t.dataset.n); if (!qu || !qu.options[n] || S.readonly) return;
+    const aid = Q.answerId(qu.id, S.me), body = Q.newAnswer(qu, n, stamp());
+    S.qNow = qu.id; S.qRedo = null;   /* stay on this question to show what the others said */
+    if (await write(() => S.db.doc("answers/" + aid).set(body))) { S.answers = S.answers.filter(x => x.id !== aid).concat([Object.assign({ id: aid }, body)]); render(); focusOn("#qNext"); }
+    return;
+  }
+  if (a === "qweight") {
+    const cur = Q.myAnswer(t.dataset.q); if (!cur || S.readonly) return; const w = cur.weight === t.dataset.w ? "" : t.dataset.w;
+    if (await write(() => S.db.doc("answers/" + cur.id).update({ weight: w, updatedAt: stamp() }))) { cur.weight = w; render(); focusOn("#qw-" + t.dataset.w); }
+    return;
+  }
+  if (a === "qnext") { S.qNow = null; S.qRedo = null; nextIn(); return; }
+  if (a === "qskip") { QV.skip(t.dataset.q); S.qNow = null; nextIn(); return; }
+  if (a === "qredo") { S.qNow = S.qRedo = t.dataset.q; render(); focusOn(".qopt[aria-pressed=true], .qopt"); return; }
+  if (a === "qcancel") { S.qRedo = null; render(); focusOn("#qRedo"); return; }
+  if (a === "qhide") { QV.hideToday(); S.qNow = null; render(); toast("Hidden for today. They're always under You."); return; }
+  if (a === "askkind") { S.askKind = t.dataset.k; document.querySelectorAll('[data-act="askkind"]').forEach(b => b.setAttribute("aria-checked", String(b.dataset.k === S.askKind))); $("#askOwn").hidden = S.askKind !== "own"; if (S.askKind === "own") focusOn("#ask-o1"); return; }
+  if (a === "qdel") {
+    const qu = Q.questionById(id); if (!Q.canWithdraw(qu)) return; if (!confirmTap(t, "Tap again to withdraw")) return;
+    const aid = Q.answerId(id, S.me);
+    if (await write(async () => { await S.db.collection("questions").doc(id).delete(); if (Q.myAnswer(id)) await S.db.doc("answers/" + aid).delete(); })) { S.questions = S.questions.filter(x => x.id !== id); S.answers = S.answers.filter(x => x.id !== aid); render(); toast("Question withdrawn"); }
+    return;
+  }
+
   /* feedback */
   if (a === "fbkind") { S.fbKind = t.dataset.k; document.querySelectorAll('[data-act="fbkind"]').forEach(b => b.setAttribute("aria-checked", String(b.dataset.k === S.fbKind))); return; }
   const refb = () => { const el = $("#fbList"); if (el) el.innerHTML = Y.feedbackList(); };
@@ -485,6 +521,12 @@ document.addEventListener("submit", async ev => {
     const r = f.dataset.r, err = $("#rkErr"); if (!S.rankDraft.length) { err.textContent = "Tap at least one idea."; return; }
     const body = { year: S.year, for: r, voter: S.me, ids: S.rankDraft.slice(0, 3), at: stamp() }, pid = L.pickDocId(r, S.me);
     if (await write(() => S.db.doc("picks/" + pid).set(body), err)) { S.picks = S.picks.filter(x => x.id !== pid).concat([Object.assign({ id: pid }, body)]); closeSheet(); render(); const tp = L.topPickId(r); toast(tp ? "Saved. Top pick: " + (byId(tp) || {}).title : "Saved your top 3"); }
+    return;
+  }
+  if (f.id === "askForm") {
+    const err = $("#askErr"); let nq;
+    try { nq = Q.newQuestion(d.text, S.askKind === "own" ? [d.o1, d.o2, d.o3, d.o4] : ["Yes", "No"]); } catch (e) { err.textContent = e.message; return; }
+    if (await write(() => S.db.collection("questions").add(Object.assign(nq, { by: S.me, createdAt: stamp() })), err)) { S.askKind = "yesno"; leave(f.dataset.back); toast("Asked. Answer it yourself to see what the others say."); }
     return;
   }
   if (f.id === "fbForm") {
@@ -655,6 +697,8 @@ render();
     soft(db.collection("comments"), s => { S.comments = asList(s); render(); });
     soft(db.collection("picks"), s => { S.picks = asList(s); render(); });
     soft(db.collection("feedback"), s => { S.feedback = asList(s); render(); });
+    soft(db.collection("questions"), s => { S.questions = asList(s); render(); });
+    soft(db.collection("answers"), s => { S.answers = asList(s); render(); });
     soft(db.collection("accessTokens").where("uid", "==", S.uid), s => { S.tokens = asList(s); render(); });
     soft(db.doc("meta/import"), s => { S.importDone = !!s.exists; });
     KEYS.forEach(k => { try { subs.push(REF[k]().onSnapshot(s => { try { H[k](s); } catch (err) { /* keep the last good data */ } done(); }, e => { S.err = "Lost connection to the shared lists (" + ((e && e.code) || "unknown") + "). Close and reopen the app to try again."; render(); })); } catch (err) { /* keep going */ } });

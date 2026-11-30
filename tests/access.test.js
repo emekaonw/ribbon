@@ -128,6 +128,20 @@ test("MCP: tools answer as the key's owner, so Claude can't see their surprises 
   assert.strictEqual((await call(ctxFor("Emeka"), "list_people", {})).structuredContent.you, "Emeka");
 });
 
+test("quick answers reach Claude only where the key's owner has answered the same question", async () => {
+  const ans = (q, by, answer, weight = "") => ({ q, by, pick: 0, text: q + "?", answer, weight });
+  const world = Object.assign({}, WORLD, { answers: [ans("Clothes", "Chioma", "Only ones I've picked", "lot"), ans("Plants", "Chioma", "More please"), ans("Clothes", "Emeka", "Yes"), { q: "Tech", by: "Chioma" }] });
+  const his = A.brief("Emeka", world, "Chioma", today);
+  assert.deepStrictEqual(his.quick_answers, [{ question: "Clothes?", answer: "Only ones I've picked", matters: "a lot" }]);
+  assert.match(his.quick_answers_locked, /^1 more, shown once Emeka answers/); assert.doesNotMatch(all(his), /More please/);
+  const hers = A.brief("Chioma", world, "Chioma", today);
+  assert.strictEqual(hers.quick_answers.length, 2); assert.strictEqual(hers.quick_answers_locked, undefined);
+  const dubes = A.brief("Dube", world, "Chioma", today);
+  assert.deepStrictEqual(dubes.quick_answers, []); assert.match(dubes.quick_answers_locked, /^2 more/);
+  assert.strictEqual(A.brief("Emeka", world, "Mum", today).quick_answers, undefined, "parents aren't asked");
+  assert.deepStrictEqual(A.brief("Emeka", WORLD, "Chioma", today).quick_answers, [], "a world with no answers still gives a brief");
+});
+
 test("MCP: saving an idea, and errors the model can act on", async () => {
   const ctx = ctxFor("Emeka");
   const ok = await call(ctx, "add_gift_idea", { person: "Chioma", title: "Linen throw", price_gbp: 59, link: "https://example.com/throw" });

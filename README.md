@@ -12,6 +12,7 @@ Gift planning for Emeka, Dube and Chioma: wish lists, surprises the recipient ca
 |---|---|
 | `web/` | The app. Plain HTML, CSS and ES modules with no build step, deployed to GitHub Pages. |
 | `web/js/logic.js` | The rules: who can see what, budgets, carry-over, who owes whom. No screen code, so it is unit tested. |
+| `web/js/questions.js` | Quick questions about taste: the question bank, who is asked what and when, and who sees an answer. Also unit tested. |
 | `web/demo.js` | The stand-in backend and sample data used by `?demo`. |
 | `functions/` | Firebase Cloud Functions: sign-up check, gift ideas from Claude, link previews, reminders, access keys, the extension's API and the MCP server. |
 | `extension/` | The Chrome extension for adding a product from any shop. See [its README](extension/README.md). |

@@ -147,8 +147,8 @@ async function keyOwner(req) {
   return { name, uid: t.uid };
 }
 async function world() {
-  const [items, prefs, cfg] = await Promise.all([db.collection("items").get(), db.collection("prefs").get(), db.doc("config/main").get()]);
-  return { items: items.docs.map(d => Object.assign({ id: d.id }, d.data())), prefs: Object.fromEntries(prefs.docs.map(d => [d.id, d.data()])), config: cfg.exists ? cfg.data() : null };
+  const [items, prefs, cfg, answers] = await Promise.all([db.collection("items").get(), db.collection("prefs").get(), db.doc("config/main").get(), db.collection("answers").get()]);
+  return { items: items.docs.map(d => Object.assign({ id: d.id }, d.data())), prefs: Object.fromEntries(prefs.docs.map(d => [d.id, d.data()])), config: cfg.exists ? cfg.data() : null, answers: answers.docs.map(d => d.data()) };
 }
 /* Saves an idea on a member's behalf; 100 a day per person is plenty for a family and stops a runaway client. */
 async function addItem(who, item) {
