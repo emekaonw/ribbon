@@ -19,17 +19,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Put files into their folders
-        run: |
-          mkdir -p web/icons functions tests
-          for f in index.html sw.js version.json ribbon-firebase.js manifest.webmanifest; do [ -f "$f" ] && git mv -f "$f" web/ || true; done
-          for f in *.png; do [ -f "$f" ] && git mv -f "$f" web/icons/ || true; done
-          for f in index.js lib.js package.json; do [ -f "$f" ] && git mv -f "$f" functions/ || true; done
-          for f in *.test.js; do [ -f "$f" ] && git mv -f "$f" tests/ || true; done
-          find . -path ./.git -prune -o -type f -print | sort
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Install the functions' dependencies (the endpoint tests load them)
+        run: npm install --omit=dev
+        working-directory: functions
       - run: node --test tests/*.test.js
 
   backend:
@@ -37,14 +32,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Put files into their folders
-        run: |
-          mkdir -p web/icons functions tests
-          for f in index.html sw.js version.json ribbon-firebase.js manifest.webmanifest; do [ -f "$f" ] && git mv -f "$f" web/ || true; done
-          for f in *.png; do [ -f "$f" ] && git mv -f "$f" web/icons/ || true; done
-          for f in index.js lib.js package.json; do [ -f "$f" ] && git mv -f "$f" functions/ || true; done
-          for f in *.test.js; do [ -f "$f" ] && git mv -f "$f" tests/ || true; done
-          find . -path ./.git -prune -o -type f -print | sort
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -73,21 +60,13 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
-      - name: Put files into their folders
-        run: |
-          mkdir -p web/icons functions tests
-          for f in index.html sw.js version.json ribbon-firebase.js manifest.webmanifest; do [ -f "$f" ] && git mv -f "$f" web/ || true; done
-          for f in *.png; do [ -f "$f" ] && git mv -f "$f" web/icons/ || true; done
-          for f in index.js lib.js package.json; do [ -f "$f" ] && git mv -f "$f" functions/ || true; done
-          for f in *.test.js; do [ -f "$f" ] && git mv -f "$f" tests/ || true; done
-          find . -path ./.git -prune -o -type f -print | sort
       - name: Stamp the version
         env:
           MSG: ${{ github.event.head_commit.message }}
         run: |
           V="1.0.${{ github.run_number }}"
           NOTES=$(printf '%s' "$MSG" | head -n1 | sed -E 's/^(Add files via upload|Update [^ ]+|Create [^ ]+)$//' | tr -d '"\\' | cut -c1-120)
-          sed -i "s/%%RIBBON_VERSION%%/$V/g" web/index.html web/sw.js web/version.json
+          sed -i "s/%%RIBBON_VERSION%%/$V/g" web/index.html web/sw.js web/version.json web/js/views-you.js
           sed -i "s/%%RIBBON_NOTES%%/${NOTES//\//\\/}/g" web/version.json
           cat web/version.json
       - uses: actions/configure-pages@v5

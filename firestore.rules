@@ -16,6 +16,12 @@ service cloud.firestore {
       allow read: if false;
     }
     match /usage/{id} { allow read, write: if false; }
+    // Keys for the Chrome extension and Claude. Only the server creates them (and stores just a hash);
+    // each person can list and revoke their own.
+    match /accessTokens/{id} {
+      allow read, delete: if member() && resource.data.uid == request.auth.uid;
+      allow create, update: if false;
+    }
 
     // The shared lists: only the three members can read or change them.
     match /{col}/{id} {

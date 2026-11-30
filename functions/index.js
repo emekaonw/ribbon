@@ -1,9 +1,12 @@
-const { onCall, HttpsError } = require("firebase-functions/v2/https");
+const { onCall, onRequest, HttpsError } = require("firebase-functions/v2/https");
 const { onSchedule } = require("firebase-functions/v2/scheduler");
 const { onDocumentCreated, onDocumentUpdated } = require("firebase-functions/v2/firestore");
 const { setGlobalOptions, logger } = require("firebase-functions/v2");
 const admin = require("firebase-admin");
 const L = require("./lib");
+const A = require("./access");
+const K = require("./keys");
+const MCP = require("./mcp");
 const dns = require("node:dns").promises;
 
 admin.initializeApp();
@@ -120,4 +123,78 @@ exports.onItemUpdate = onDocumentUpdated("items/{id}", async e => {
 exports.onPayment = onDocumentCreated("payments/{id}", async e => {
   const p = e.data && e.data.data(); if (!p || !L.PEOPLE.includes(p.to)) return;
   await notify([p.to], { tag: "payment", title: `${p.from} paid you £${Number(p.amount || 0).toFixed(2)}`, body: p.note ? String(p.note).slice(0, 120) : "It's recorded in Ribbon under Money." });
+});
+
+
+/* ---------- access keys: the Chrome extension and the Claude connector ----------
+   A member creates a key in the app (You, then Connect). The key acts as that member and nobody else:
+   every read goes through access.js, which hides their own surprises exactly as the app does. */
+exports.createToken = onCall(async req => {
+  const name = await isMember(req.auth && req.auth.uid);
+  if (!name) throw new HttpsError("permission-denied", "Members only.");
+  const mine = await db.collection("accessTokens").where("uid", "==", req.auth.uid).get();
+  if (mine.size >= 10) throw new HttpsError("resource-exhausted", "You have 10 keys already. Revoke one first.");
+  const token = K.newKey(), id = K.hashKey(token);
+  await db.doc("accessTokens/" + id).set({ uid: req.auth.uid, name, label: K.cleanLabel(req.data && req.data.label), createdAt: new Date().toISOString(), lastUsedAt: "" });
+  return { id, token };   /* the only time the key itself is returned; only its hash is stored */
+});
+
+async function keyOwner(req) {
+  const key = K.keyFromRequest(req.headers, req.path); if (!key) return null;
+  const ref = db.doc("accessTokens/" + K.hashKey(key)); const s = await ref.get(); if (!s.exists) return null;
+  const t = s.data(), name = await isMember(t.uid); if (!name) return null;   /* a key dies with its owner's membership */
+  const now = new Date(); if (!t.lastUsedAt || now - new Date(t.lastUsedAt) > 3600e3) await ref.update({ lastUsedAt: now.toISOString() }).catch(() => {});
+  return { name, uid: t.uid };
+}
+async function world() {
+  const [items, prefs, cfg] = await Promise.all([db.collection("items").get(), db.collection("prefs").get(), db.doc("config/main").get()]);
+  return { items: items.docs.map(d => Object.assign({ id: d.id }, d.data())), prefs: Object.fromEntries(prefs.docs.map(d => [d.id, d.data()])), config: cfg.exists ? cfg.data() : null };
+}
+/* Saves an idea on a member's behalf; 100 a day per person is plenty for a family and stops a runaway client. */
+async function addItem(who, item) {
+  const day = new Date().toISOString().slice(0, 10), uref = db.doc(`usage/add_${who.name}_${day}`);
+  const n = await db.runTransaction(async tx => { const s = await tx.get(uref); const c = (s.exists ? s.data().count : 0) + 1; tx.set(uref, { count: c, name: who.name, day }); return c; });
+  if (n > 100) throw new Error("That's the limit for ideas added through a key today. Try again tomorrow.");
+  const ref = await db.collection("items").add(JSON.parse(JSON.stringify(item)));   /* drops undefined fields */
+  return ref.id;
+}
+function cors(req, res) {
+  res.set({ "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "Authorization, Content-Type, Accept, Mcp-Session-Id, Mcp-Protocol-Version, Last-Event-ID", "Access-Control-Allow-Methods": "GET, POST, OPTIONS", "Access-Control-Max-Age": "3600", "Cache-Control": "no-store" });
+  if (req.method === "OPTIONS") { res.status(204).end(); return true; }
+  return false;
+}
+const BAD_KEY = "That key isn't valid. Create a new one in Ribbon: You, then Connect.";
+function jsonBody(req) { if (typeof req.body === "string") { try { return JSON.parse(req.body); } catch (e) { return undefined; } } return req.body; }
+
+/* The small API the Chrome extension uses.  GET /me  ·  POST /items */
+exports.api = onRequest({ timeoutSeconds: 30 }, async (req, res) => {
+  if (cors(req, res)) return;
+  try {
+    const who = await keyOwner(req); if (!who) { res.status(401).json({ error: BAD_KEY }); return; }
+    const route = req.method + " " + (req.path.replace(/\/k\/[^/]+/, "").replace(/\/+$/, "") || "/"), today = L.londonToday();
+    if (route === "GET /me") { res.json({ name: who.name, year: today.y, people: A.TARGETS.map(r => ({ id: r, name: r === who.name ? "Me" : A.label(r), surprise: L.PEOPLE.includes(r) && r !== who.name })) }); return; }
+    if (route === "POST /items") {
+      const body = jsonBody(req) || {}; let item;
+      try { item = A.newItem(who.name, Object.assign({}, body, { via: "extension" })); } catch (e) { res.status(400).json({ error: e.message }); return; }
+      item.year = today.y;
+      const dup = body.allowDuplicate ? null : A.duplicateOf(who.name, (await world()).items, item, today.y);
+      if (dup) { res.status(409).json({ error: `This looks like “${dup.title}”, which is already on that list.`, duplicate: true }); return; }
+      let id; try { id = await addItem(who, item); } catch (e) { res.status(429).json({ error: e.message }); return; }
+      res.status(201).json({ id, title: item.title, for: A.label(item.for), where: A.whereItWent(who.name, item) }); return;
+    }
+    res.status(404).json({ error: "Not found." });
+  } catch (e) { logger.error("api", e); res.status(500).json({ error: "Something went wrong. Try again." }); }
+});
+
+/* Ribbon as an MCP server (Streamable HTTP, stateless). The address is this function's URL, with the key either as a Bearer token or in the path: /mcp/k/<key> */
+exports.mcp = onRequest({ timeoutSeconds: 60 }, async (req, res) => {
+  if (cors(req, res)) return;
+  if (req.method !== "POST") { res.set("Allow", "POST, OPTIONS"); res.status(405).json({ jsonrpc: "2.0", id: null, error: { code: -32000, message: "Use POST. This server answers each request directly and offers no event stream." } }); return; }
+  try {
+    const who = await keyOwner(req);
+    if (!who) { res.set("WWW-Authenticate", 'Bearer realm="Ribbon"'); res.status(401).json({ jsonrpc: "2.0", id: null, error: { code: -32001, message: BAD_KEY } }); return; }
+    let cache; const ctx = { viewer: who.name, today: L.londonToday(), world: () => cache || (cache = world()), addItem: item => addItem(who, item) };
+    const out = await MCP.handlePost(jsonBody(req), ctx);
+    if (out.body === null) res.status(out.status).end(); else res.status(out.status).json(out.body);
+  } catch (e) { logger.error("mcp", e); res.status(500).json({ jsonrpc: "2.0", id: null, error: { code: -32603, message: "Internal error" } }); }
 });
