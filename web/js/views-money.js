@@ -8,12 +8,40 @@ const name = p => p === S.me ? "You" : esc(p);
 const fmtDate = d => { const x = new Date(d); return isNaN(x) ? "" : x.toLocaleDateString("en-GB", { day: "numeric", month: "short" }); };
 
 function oweCard(t) {
-  const iPay = t.from === S.me;
-  return `<section class="owe ${iPay ? "pay" : "get"}">
-    <p class="owewho">${avatar(iPay ? t.to : t.from, "s")}${iPay ? `You owe ${esc(t.to)}` : `${esc(t.from)} owes you`}</p>
+  const iPay = t.from === S.me, other = iPay ? t.to : t.from;
+  return `<a class="owe ${iPay ? "pay" : "get"}" href="#/money/with/${esc(other)}">
+    <p class="owewho">${avatar(other, "s")}${iPay ? `You owe ${esc(t.to)}` : `${esc(t.from)} owes you`}</p>
     <p class="amount">${gbp(t.amt)}</p>
-    ${S.readonly ? "" : `<button type="button" class="btn ${iPay ? "" : "soft"}" data-act="pay" data-from="${t.from}" data-to="${t.to}" data-amt="${t.amt.toFixed(2)}">${iPay ? "I've paid this" : "Mark as received"}</button>`}
-  </section>`;
+    <span class="btn soft small">See what it's for ${ICON.chev || "›"}</span>
+  </a>`;
+}
+/* One line per gift (or lump payment) between two people. */
+function pairLine(l, pr) {
+  if (l.kind === "pay") return `<div class="pline">${avatar(l.from, "s")}<span class="atext"><b>${name(l.from)} paid ${name(l.to).replace("You", "you")}</b><small>${esc(fmtDate(l.p.date || l.p.createdAt))}${l.p.note ? " · " + esc(l.p.note) : ""}</small></span><span class="aamt neg-ok">−${gbp(l.amt)}</span></div>`;
+  const i = l.i, secret = S.me === i.for && L.isSibling(i.for) && !L.isGiven(i);
+  const what = secret ? "Something for you" : esc(i.title);
+  const occ = i.occasion === "birthday" ? `${esc(label(i.for))}'s birthday` : `${esc(label(i.for))}, Christmas`;
+  const who = `${name(l.from)} owe${l.from === S.me ? "" : "s"} ${name(l.to).replace("You", "you")}`;
+  const btn = S.readonly ? "" : l.paid
+    ? `<button type="button" class="linkbtn" data-act="shareunpaid" data-id="${esc(i.id)}" data-pid="${esc(l.pid)}">Undo</button>`
+    : `<button type="button" class="btn small ${l.from === S.me ? "" : "soft"}" data-act="sharepaid" data-id="${esc(i.id)}" data-p="${esc(l.from)}">${l.from === S.me ? "I've paid" : "Paid"}</button>`;
+  return `<div class="pline ${l.paid ? "done" : ""}">${secret ? `<span class="avatar s" style="--c:var(--p-${esc(i.for)})">?</span>` : avatar(i.for, "s")}<span class="atext">${secret ? `<b>${what}</b>` : `<a href="#/item/${esc(i.id)}"><b>${what}</b></a>`}<small>${occ} · ${who}</small></span><span class="pright"><span class="aamt">${l.paid ? `<s>${gbp(l.amt)}</s>` : gbp(l.amt)}</span>${l.paid ? `<small class="ok">Paid ✓</small>` : ""}${btn}</span></div>`;
+}
+export function viewPair(other, me) {
+  me = me || S.me;
+  if (!PEOPLE.includes(other) || !PEOPLE.includes(me) || other === me) return bar(backBtn("#/money"), "") + `<div class="pad"><p class="hint">That page isn't here.</p></div>`;
+  const pr = L.pairOf(me, other), mineView = me === S.me;
+  const head = bar(backBtn("#/money"), mineView ? `You and ${esc(other)}` : `${esc(me)} and ${esc(other)}`);
+  if (!pr) return head + `<div class="pad"><p class="hint">Nothing between you and ${esc(other)} for ${S.year}.</p></div>`;
+  const iPay = pr.from === me, square = pr.amt < 0.005, Me = mineView ? "You" : esc(me), owesTxt = mineView ? "owe" : "owes";
+  const open = pr.lines.filter(l => l.kind === "item" && !l.paid), done = pr.lines.filter(l => l.kind === "pay" || l.paid);
+  return head + `<div class="pad">
+    <section class="owe ${square ? "square" : iPay ? "pay" : "get"}"><p class="owewho">${avatar(other, "s")}${square ? `${Me} and ${esc(other)} are square` : iPay ? `${Me} ${owesTxt} ${esc(other)}` : `${esc(other)} owes ${mineView ? "you" : esc(me)}`}</p>${square ? "" : `<p class="amount">${gbp(pr.amt)}</p>`}
+    ${square || S.readonly ? "" : `<button type="button" class="btn soft small" data-act="pairall" data-o="${esc(other)}" data-me="${esc(me)}">Mark everything as paid</button>`}</section>
+    <section class="block"><h2 class="kicker">Still to pay</h2>${open.length ? `<div class="card list">${open.map(l => pairLine(l, pr)).join("")}</div>` : `<p class="hint">Nothing left to pay.</p>`}</section>
+    ${done.length ? `<section class="block"><h2 class="kicker">Paid</h2><div class="card list">${done.map(l => pairLine(l, pr)).join("")}</div></section>` : ""}
+    <p class="hint">Mark a gift as paid once it's settled, for example when it's gone into your Monzo split. If you each owe the other something, the total above is the difference.</p>
+  </div>`;
 }
 function budgetRow(r) {
   const bi = L.budgetInfo(r), sp = L.spendFor(r), mine = r === S.me, ov = L.overState(sp.bought, bi.total), left = bi.total - sp.bought;
@@ -32,8 +60,9 @@ function activityRow(a) {
   return `<div class="arow">${avatar(i.paidBy, "s")}<span class="atext"><b>${secret ? `${name(i.paidBy)} bought you something` : `${name(i.paidBy)} bought ${esc(i.title)}`}</b><small>${secret ? "It's a surprise" : `For ${esc(label(i.for))}${mine ? ` · your share ${gbp(mine.amt)}` : ""}`}</small></span><span class="aamt">${secret ? "" : gbp(i.price)}</span></div>`;
 }
 export function viewMoney() {
-  const Lg = L.ledger();
-  const mine = Lg.transfers.filter(t => t.from === S.me || t.to === S.me), rest = Lg.transfers.filter(t => !mine.includes(t));
+  const Lg = L.ledger(), all = L.pairs().filter(p => p.amt >= 0.005);
+  Lg.transfers = all;
+  const mine = all.filter(t => t.from === S.me || t.to === S.me), rest = all.filter(t => !mine.includes(t));
   const acts = activity(), pr = L.openProposal();
   let hero;
   if (!S.loaded.items || !S.loaded.payments) hero = `<section class="owe square"><p class="owewho">Loading…</p></section>`;
@@ -42,7 +71,7 @@ export function viewMoney() {
   return `<header class="bar"><h1 class="bartitle left">Money</h1><span class="grow"></span>${yearSelect()}</header>
   <div class="pad">
   ${hero}
-  ${rest.length ? `<div class="others">${rest.map(t => `<p>${avatar(t.from, "xs")}<span>${esc(t.from)} owes ${esc(t.to)} <b>${gbp(t.amt)}</b></span>${S.readonly ? "" : `<button type="button" class="linkbtn" data-act="pay" data-from="${t.from}" data-to="${t.to}" data-amt="${t.amt.toFixed(2)}">Record</button>`}</p>`).join("")}</div>` : ""}
+  ${rest.length ? `<div class="others">${rest.map(t => `<p>${avatar(t.from, "xs")}<span>${esc(t.from)} owes ${esc(t.to)} <b>${gbp(t.amt)}</b></span>${S.readonly ? "" : `<a class="linkbtn" href="#/money/between/${esc(t.from)}/${esc(t.to)}">See</a>`}</p>`).join("")}</div>` : ""}
   <section class="block"><h2 class="kicker">Budgets for ${S.year}</h2><div class="card list">${BUDGETED.map(budgetRow).join("")}</div>
     <a class="navrow" href="#/money/rules"><span><b>Budgets and who pays what</b><small>${L.needsMyOk(pr) ? `${esc(pr.by)} has suggested a change` : pr ? "A change is waiting for the others" : "How costs are shared between you"}</small></span>${L.needsMyOk(pr) ? `<span class="dot" aria-label="Needs your answer"></span>` : ""}${ICON.right}</a></section>
   <section class="block"><div class="blockhead"><h2 class="kicker">Latest</h2>${acts.length ? `<a class="linkbtn" href="#/money/activity">See all</a>` : ""}</div>

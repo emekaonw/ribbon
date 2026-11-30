@@ -29,6 +29,8 @@ function resolve({ seg, q }) {
   if (a === "money" && b === "rules" && c === "edit") return { name: "rulesform", form: true, html: () => M.viewRulesForm(q) };
   if (a === "money" && b === "rules") return { name: "rules", html: M.viewRules };
   if (a === "money" && b === "activity") return { name: "activity", html: M.viewActivity };
+  if (a === "money" && b === "with" && c) return { name: "pair", html: () => M.viewPair(c) };
+  if (a === "money" && b === "between" && c && seg[3]) return { name: "pair", html: () => M.viewPair(seg[3], c) };
   if (a === "money") return { name: "money", tab: "money", nav: true, html: M.viewMoney };
   if (a === "you" && b === "password") return { name: "password", form: true, html: Y.viewPassword };
   if (a === "you" && b === "connect") return { name: "connect", html: () => Y.viewConnect(RB().endpoints || { mcp: "", api: "" }) };
@@ -357,7 +359,7 @@ document.addEventListener("click", async ev => {
   if (a === "aiadd") {
     const x = S.ai && S.ai.ideas && S.ai.ideas[Number(t.dataset.k)]; if (!x || x.added) return; const r = S.ai.r;
     const body = { year: S.year, for: r, title: String(x.title).slice(0, 200), link: "", price: Number(x.price_gbp) > 0 ? Math.round(Number(x.price_gbp) * 100) / 100 : null, note: String(x.why || "").slice(0, 200), mostWanted: false, status: "idea", claimedBy: "", paidBy: "", addedBy: S.me || "", createdAt: stamp(), updatedAt: stamp() };
-    if (await write(() => items().add(body))) { x.added = true; render(); toast(L.isSibling(r) ? `Saved as a surprise. ${r} won't see it.` : `Added to ${r}'s list`); }
+    if (await write(() => items().add(body))) { x.added = true; render(); toast(L.isSibling(r) ? `Saved under wraps. ${r} won't see it.` : `Added to ${r}'s list`); }
     return;
   }
 
@@ -369,6 +371,10 @@ document.addEventListener("click", async ev => {
   if (a === "tidykeepall") { const ids = L.oldIdeas().map(i => i.id); for (const x of ids) { await write(() => items().doc(x).update({ reviewedYear: S.year })); const i2 = byId(x); if (i2) i2.reviewedYear = S.year; } closeSheet(); toast("Kept all " + ids.length); render(); return; }
 
   /* money */
+  if (a === "pairall") { const pr = L.pairOf(t.dataset.me || S.me, t.dataset.o); if (!pr) return; if (!confirmTap(t, "Tap again to mark all as paid")) return;
+    const open = pr.lines.filter(l => l.kind === "item" && !l.paid);
+    let ok = true; for (const l of open) { ok = await write(() => S.db.collection("payments").add({ year: Number(l.i.year), from: l.from, to: l.to, amount: Math.round(l.amt * 100) / 100, itemId: l.i.id, note: "Share of " + l.i.title, date: stamp().slice(0, 10), by: S.me || "", createdAt: stamp() })) && ok; }
+    if (ok) toast("All marked as paid"); return; }
   if (a === "pay") { M.paySheet(t.dataset.from, t.dataset.to, t.dataset.amt); return; }
   if (a === "delpay") { if (!t.dataset.step) { t.dataset.step = "2"; t.classList.add("armed"); t.setAttribute("aria-label", "Tap again to remove this payment"); toast("Tap the cross again to remove it"); return; } await write(() => S.db.collection("payments").doc(id).delete()); return; }
   if (a === "withdraw") { if (!confirmTap(t, "Tap again to withdraw")) return; await write(() => S.db.collection("proposals").doc(id).update({ status: "withdrawn", updatedAt: stamp() }), $("#propErr")); return; }
@@ -446,7 +452,7 @@ document.addEventListener("submit", async ev => {
     Object.assign(body, { year: S.year, status: "idea", claimedBy: "", paidBy: "", addedBy: S.me || "", createdAt: stamp() });
     if (await write(() => items().add(body), err)) {
       const surprise = L.isSibling(d.for) && d.for !== S.me, home = "#/p/" + (d.for === "Parents" ? "Mum" : d.for) + (surprise ? "/surprises" : "");
-      location.replace(home); toast(d.for === S.me ? "Added to your wish list" : surprise ? `Saved as a surprise for ${d.for}` : `Added to ${poss(d.for)} list`);
+      location.replace(home); toast(d.for === S.me ? "Added to your wish list" : surprise ? `Saved under wraps for ${d.for}` : `Added to ${poss(d.for)} list`);
     }
     return;
   }
@@ -495,7 +501,19 @@ document.addEventListener("submit", async ev => {
     const err = $("#mErr"), price = Math.round(Number(d.price) * 100) / 100, it = byId(f.dataset.id); if (!it) return; if (!(price > 0)) { err.textContent = "Enter what was paid."; return; }
     const was = it.status === "bought";
     const body = Object.assign({ status: "bought", price, paidBy: d.paidBy, claimedBy: d.paidBy, updatedAt: stamp() }, L.parseOcc(d.occasion, was ? Number(it.year) : S.year));
-    if (await write(() => items().doc(it.id).update(body), err)) { closeSheet(); if (was) toast("Saved"); else wrapFx(it.for === "Parents" ? "Mum" : it.for, "Wrapped for " + label(it.for)); }
+    if (await write(() => items().doc(it.id).update(body), err)) {
+      if (d.monzo === "on") {
+        const after = Object.assign({}, it, body);
+        for (const s of L.sharesOf(after)) {
+          if (s.p === after.paidBy) continue;
+          const amt = Math.round(s.amt * 100) / 100, pm = L.sharePayment(after, s.p);
+          if (pm && pm.to === after.paidBy && Math.abs(Number(pm.amount) - amt) < 0.005) continue;
+          if (pm) await write(() => S.db.collection("payments").doc(pm.id).delete());
+          await write(() => S.db.collection("payments").add({ year: Number(after.year), from: s.p, to: after.paidBy, amount: amt, itemId: it.id, note: "Monzo split · " + it.title, date: stamp().slice(0, 10), by: S.me || "", createdAt: stamp() }));
+        }
+      }
+      closeSheet(); if (was) toast("Saved"); else wrapFx(it.for === "Parents" ? "Mum" : it.for, "Wrapped for " + label(it.for));
+    }
     return;
   }
   if (f.id === "payForm") {

@@ -233,3 +233,29 @@ export function occDefault(i) {
 export function parseOcc(v, fallbackYear) { const [o, y] = String(v || "").split(":"); return { occasion: o === "birthday" ? "birthday" : "christmas", year: Number(y) || fallbackYear || S.year }; }
 /* A payment recorded against one person's share of one gift. */
 export function sharePayment(i, p) { return S.payments.find(x => x.itemId === i.id && x.from === p); }
+
+/* What each pair of you owes the other, gift by gift. No routing through a third person,
+   so every amount traces back to a purchase (handy for a shared Monzo split). */
+export function pairs() {
+  const bought = ledger().bought, pays = S.payments.filter(p => Number(p.year) === S.year), out = [];
+  for (let x = 0; x < PEOPLE.length; x++) for (let y = x + 1; y < PEOPLE.length; y++) {
+    const a = PEOPLE[x], b = PEOPLE[y], lines = []; let bal = 0; /* bal > 0 means a owes b */
+    bought.forEach(i => {
+      [[a, b, 1], [b, a, -1]].forEach(([debtor, payer, sign]) => {
+        if (i.paidBy !== payer) return; const sh = sharesOf(i).find(s => s.p === debtor); if (!sh || sh.amt < 0.005) return;
+        const pm = S.payments.find(p => p.itemId === i.id && p.from === debtor);
+        lines.push({ kind: "item", i, from: debtor, to: payer, amt: sh.amt, paid: !!pm, pid: pm && pm.id });
+        bal += sign * sh.amt;
+      });
+    });
+    pays.forEach(p => {
+      if (!((p.from === a && p.to === b) || (p.from === b && p.to === a))) return;
+      bal += (p.from === a ? -1 : 1) * (Number(p.amount) || 0);
+      if (!p.itemId) lines.push({ kind: "pay", p, from: p.from, to: p.to, amt: Number(p.amount) || 0 });
+    });
+    if (!lines.length) continue;
+    out.push({ a, b, from: bal >= 0 ? a : b, to: bal >= 0 ? b : a, amt: Math.abs(bal), lines });
+  }
+  return out;
+}
+export const pairOf = (p, q) => pairs().find(x => (x.a === p && x.b === q) || (x.a === q && x.b === p));

@@ -144,7 +144,7 @@ export function viewFeedback() {
 export const INTRO = [
   { art: "people", title: "Pick who you're shopping for", body: "Everyone has a list. Open a person to see what they've asked for, and what the rest of you are planning." },
   { art: "steps", title: "Claim it, buy it, give it", body: "Tap “I'll get this” so nobody buys the same thing. Mark it as bought, and the cost is shared out for you." },
-  { art: "lock", title: "Surprises stay surprises", body: "You only ever see your own wish list. What the others suggest or buy for you stays hidden until it's given." },
+  { art: "lock", title: "Under wraps stays under wraps", body: "You only ever see your own wish list. What the others suggest or buy for you stays hidden until it's given." },
   { art: "money", title: "Money sorts itself out", body: "Ribbon keeps track of who owes whom, in the fewest payments. Budgets and splits only change when all three of you agree." }
 ];
 export function introHtml(k) {

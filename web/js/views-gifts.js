@@ -83,7 +83,7 @@ export function viewPerson(r, tab) {
   const surprises = sib && !mine ? all.filter(i => !L.visibleOnOwn(i)) : [];
   const received = mine ? L.receivedFor(r) : [];
   const tabs = mine ? [["wish", "Wish list", wish.length], ["received", "Received", received.length]]
-    : sib ? [["wish", "Wish list", wish.length], ["surprises", "Surprises", surprises.length], ["ideas", "Ideas"], ["history", "History"]]
+    : sib ? [["wish", "Wish list", wish.length], ["surprises", "Under wraps", surprises.length], ["ideas", "Ideas"], ["history", "History"]]
     : [["wish", "List", wish.length], ["ideas", "Ideas"], ["history", "History"]];
   if (!tabs.some(t => t[0] === tab)) tab = "wish";
   const bd = L.bdayInfo(r);
@@ -95,8 +95,8 @@ export function viewPerson(r, tab) {
       : tab === "surprises" ? `${esc(r)} can't see these. Only you and ${esc(PEOPLE.filter(p => p !== r && p !== S.me).join(" and "))} can.`
       : sib ? `What ${esc(r)} has asked for.` : "";
     const none = mine ? empty("Your wish list is empty", "Add a few things you'd like, so the others aren't guessing.")
-      : tab === "surprises" ? empty("No surprises yet", `Add an idea ${esc(r)} hasn't asked for. It stays hidden from them.`)
-      : sib ? empty(`${esc(r)} hasn't asked for anything yet`, "You can still add a surprise.")
+      : tab === "surprises" ? empty("Nothing under wraps yet", `Add an idea ${esc(r)} hasn't asked for. It stays hidden from them.`)
+      : sib ? empty(`${esc(r)} hasn't asked for anything yet`, "You can still add something under wraps.")
       : empty(`No ideas for ${esc(r)} yet`, "Add the first one.");
     body = `${intro ? `<p class="intro">${tab === "surprises" ? ICON.lock : ""}${intro}</p>` : ""}${list.length ? `<div class="grid">${list.map(i => giftCard(i, mine)).join("")}</div>${mine ? "" : rankRow(r)}` : none}`;
   }
@@ -127,7 +127,7 @@ function ideasTab(r) {
   if (ai && ai.ideas) h += `<div class="idealist">${ai.ideas.map((x, k) => `<article class="idea">
       <div class="ideatop"><h3>${esc(x.title)}</h3>${x.price_gbp ? `<span class="price">about ${quid(x.price_gbp)}</span>` : ""}</div>
       <p>${esc(x.why || "")}</p>
-      <div class="ideaact"><button type="button" class="btn small ${x.added ? "soft" : ""}" data-act="aiadd" data-k="${k}" ${x.added ? "disabled" : ""}>${x.added ? "Saved" : sib ? "Save as a surprise" : "Add to list"}</button><a class="btn small ghost" target="_blank" rel="noopener" href="https://www.google.com/search?tbm=shop&q=${encodeURIComponent(x.title + (x.where && x.where !== "experience" ? " " + x.where : ""))}">Find it ${ICON.out}</a>${x.where ? `<span class="where">${esc(x.where)}</span>` : ""}</div>
+      <div class="ideaact"><button type="button" class="btn small ${x.added ? "soft" : ""}" data-act="aiadd" data-k="${k}" ${x.added ? "disabled" : ""}>${x.added ? "Saved" : sib ? "Save under wraps" : "Add to list"}</button><a class="btn small ghost" target="_blank" rel="noopener" href="https://www.google.com/search?tbm=shop&q=${encodeURIComponent(x.title + (x.where && x.where !== "experience" ? " " + x.where : ""))}">Find it ${ICON.out}</a>${x.where ? `<span class="where">${esc(x.where)}</span>` : ""}</div>
     </article>`).join("")}</div><p class="hint">Prices are rough guesses. Check them before buying.</p>`;
   if (t.rated.length) h += `<section class="taste"><h2 class="kicker">What ${esc(r)} has loved</h2>
     ${t.loved.length ? `<p>${t.loved.slice(0, 4).map(i => `${esc(i.title)} ${stars(i.rating.stars)}`).join(" · ")}</p>` : ""}
@@ -175,7 +175,7 @@ export function viewItem(id) {
   const hide = L.progressHidden(i), u = safeUrl(i.link), img = safeUrl(i.image), sib = L.isSibling(i.for), mineList = i.for === S.me;
   const backTo = "#/p/" + (i.for === "Parents" ? "Mum" : i.for);
   const kicker = mineList ? (L.isGiven(i) ? "A gift you received" : "On your wish list")
-    : L.isSurprise(i) ? `A surprise for ${esc(i.for)}` : i.for === "Parents" ? "A joint gift for Mum & Dad" : sib ? `On ${esc(i.for)}'s wish list` : `For ${esc(i.for)}`;
+    : L.isSurprise(i) ? `Under wraps for ${esc(i.for)}` : i.for === "Parents" ? "A joint gift for Mum & Dad" : sib ? `On ${esc(i.for)}'s wish list` : `For ${esc(i.for)}`;
   let h = `<header class="bar over">${backBtn(backTo)}<span class="grow"></span>${L.canEdit(i) ? `<a class="btn soft small" href="#/item/${esc(i.id)}/edit">${ICON.edit}Edit</a>` : ""}</header>
   <div class="itemhero ${img ? "" : "none"}" style="--c:var(--p-${esc(i.for)})"><span class="phicon">${ICON.gift}</span>${img ? `<img src="${esc(img)}" alt="" referrerpolicy="no-referrer" onerror="this.parentNode.classList.add('none');this.remove()">` : ""}</div>
   <section class="itemmain">
@@ -220,7 +220,7 @@ export function viewItem(id) {
 /* ---------- add or edit a gift ---------- */
 export function forHint(r) {
   if (r === S.me) return "Goes on your own wish list. Everyone can see it, but you won't see who buys it.";
-  if (L.isSibling(r)) return `A surprise. ${r} won't see it; only the other two will.`;
+  if (L.isSibling(r)) return `Under wraps. ${r} won't see it; only the other two will.`;
   if (r === "Parents") return "A joint present for Mum and Dad. It counts half towards each of their budgets.";
   return `Everyone can see ideas for ${r}.`;
 }
@@ -267,6 +267,8 @@ export function boughtSheet(i) {
   <div class="two"><div class="field"><label for="m-price">Price paid (£)</label><input id="m-price" name="price" type="number" inputmode="decimal" min="0.01" step="0.01" required value="${i.price || ""}"></div>
   <div class="field"><label for="m-paid">Paid by</label><select id="m-paid" name="paidBy">${PEOPLE.filter(p => p !== i.for).map(p => `<option ${p === def ? "selected" : ""}>${p}</option>`).join("")}</select></div></div>
   <div class="field"><label for="m-occ">What's it for?</label><select id="m-occ" name="occasion">${occ.map(x => `<option value="${x.v}" ${x.v === cur ? "selected" : ""}>${esc(x.l)}</option>`).join("")}</select></div>
+  ${(() => { const owed = L.sharesOf(i).filter(s => s.p !== (i.paidBy || def)); const allPaid = i.status === "bought" && owed.length && owed.every(s => L.sharePayment(i, s.p)); const on = i.status === "bought" ? allPaid : true;
+    return `<label class="check monzo"><input type="checkbox" name="monzo" ${on ? "checked" : ""}><span><b>Added to the Monzo split</b><small>Marks everyone's share as paid, so it won't show as owed. Untick if someone's paying back another way.</small></span></label>`; })()}
   <p class="hint">The cost is split between you straight away and counts towards ${esc(label(i.for))}'s budget.</p><p id="mErr" class="err" role="alert"></p>
   <div class="actions"><button class="btn big" type="submit">${i.status === "bought" ? "Save" : "Save as bought"}</button><button class="btn big soft" type="button" data-act="close">Cancel</button></div></form>`, i.for);
 }
