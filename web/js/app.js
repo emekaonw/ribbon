@@ -90,6 +90,7 @@ function render(opts = {}) {
   view.className = "view v-" + r.name + (changed && !replacing ? " enter" : "");
   document.body.dataset.page = r.name;
   if (keep) restoreInputs(view, keep);
+  if (r.name === "person") fillPhotos(S.items.filter(i => i.for === decodeURIComponent(location.hash.split("/")[2] || ""))); /* also once the list finishes loading */
   if (changed) {
     const h = rt.hash;
     if (replacing) { stack[Math.max(0, stack.length - 1)] = h; }
@@ -108,7 +109,24 @@ function entered(r, rt) {
   if (r.name === "search") { const el = $("#srch"); if (el) el.focus(); }
   if (r.name === "itemform" && r.isNew && rt.q.get("link") && !rt.q.get("image")) autofill();
   /* An older idea with a link but no photo: fetch one quietly, so lists fill in with pictures over time. */
-  if (r.name === "item") { const i = byId(r.id); if (i && !S.readonly && safeUrl(i.link) && !safeUrl(i.image) && !triedPhoto.has(i.id) && RB() && RB().linkPreview) { triedPhoto.add(i.id); RB().linkPreview(i.link).then(p => { if (p && safeUrl(p.image)) return S.db.collection("items").doc(i.id).update({ image: p.image }); }).catch(() => {}); } }
+  if (r.name === "item") { const i = byId(r.id); if (i) fillPhotos([i]); }
+}
+const photoQueue = [];
+let photoBusy = false;
+/* On someone's list, fetch missing photos straight away rather than waiting for each gift to be opened. */
+function fillPhotos(list) {
+  if (S.readonly || !RB() || !RB().linkPreview) return;
+  list.filter(i => safeUrl(i.link) && !safeUrl(i.image) && !triedPhoto.has(i.id)).slice(0, 12).forEach(i => { triedPhoto.add(i.id); photoQueue.push(i); });
+  pumpPhotos();
+}
+/* Two at a time, so a long list doesn't fire a burst of requests. Each found photo is saved, and the live update redraws the card. */
+function pumpPhotos() {
+  while (!photoBusy && photoQueue.length) {
+    photoBusy = true;
+    const batch = photoQueue.splice(0, 2);
+    Promise.all(batch.map(i => RB().linkPreview(i.link).then(p => { if (p && safeUrl(p.image)) return S.db.collection("items").doc(i.id).update({ image: p.image }); }).catch(() => {})))
+      .finally(() => { photoBusy = false; pumpPhotos(); });
+  }
 }
 function route() {
   if (lastHash !== null && lastHash !== location.hash) scrollPos[lastHash] = window.scrollY;

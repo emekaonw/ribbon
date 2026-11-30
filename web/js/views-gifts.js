@@ -78,8 +78,8 @@ function rankRow(r) {
 export function viewPerson(r, tab) {
   if (!RECIPS.includes(r)) return notFound();
   const mine = L.hiddenFor(r), sib = L.isSibling(r);
-  const all = L.shownItems(r);
-  const wish = (sib ? all.filter(L.visibleOnOwn) : all).filter(i => !mine || !L.isGiven(i));
+  const all = L.shownItems(r).filter(i => !L.isGiven(i)); /* given gifts move to History (or Received) */
+  const wish = sib ? all.filter(L.visibleOnOwn) : all;
   const surprises = sib && !mine ? all.filter(i => !L.visibleOnOwn(i)) : [];
   const received = mine ? L.receivedFor(r) : [];
   const tabs = mine ? [["wish", "Wish list", wish.length], ["received", "Received", received.length]]
@@ -146,7 +146,7 @@ function historyRow(i) {
 }
 function historyTab(r) {
   const hist = S.items.filter(i => i.for === r && i.status === "bought").sort((a, b) => Number(b.year) - Number(a.year) || String(a.title).localeCompare(b.title));
-  if (!hist.length) return empty(`Nothing bought for ${esc(r)} yet`, "Past gifts and how they went down will show here.");
+  if (!hist.length) return empty(`Nothing bought for ${esc(r)} yet`, "Gifts move here once they're marked as given.");
   const t = L.tasteFor(r); const years = [...new Set(hist.map(i => Number(i.year)))];
   return `${t.rated.length ? `<p class="intro">${t.rated.length} rated, ${t.avg.toFixed(1)} out of 5 on average.</p>` : ""}${years.map(y => `<h2 class="kicker yearhead">${y}</h2><div class="rows">${hist.filter(i => Number(i.year) === y).map(historyRow).join("")}</div>`).join("")}`;
 }
@@ -267,8 +267,8 @@ export function boughtSheet(i) {
   <div class="two"><div class="field"><label for="m-price">Price paid (£)</label><input id="m-price" name="price" type="number" inputmode="decimal" min="0.01" step="0.01" required value="${i.price || ""}"></div>
   <div class="field"><label for="m-paid">Paid by</label><select id="m-paid" name="paidBy">${PEOPLE.filter(p => p !== i.for).map(p => `<option ${p === def ? "selected" : ""}>${p}</option>`).join("")}</select></div></div>
   <div class="field"><label for="m-occ">What's it for?</label><select id="m-occ" name="occasion">${occ.map(x => `<option value="${x.v}" ${x.v === cur ? "selected" : ""}>${esc(x.l)}</option>`).join("")}</select></div>
-  ${(() => { const owed = L.sharesOf(i).filter(s => s.p !== (i.paidBy || def)); const allPaid = i.status === "bought" && owed.length && owed.every(s => L.sharePayment(i, s.p)); const on = i.status === "bought" ? allPaid : true;
-    return `<label class="check monzo"><input type="checkbox" name="monzo" ${on ? "checked" : ""}><span><b>Added to the Monzo split</b><small>Marks everyone's share as paid, so it won't show as owed. Untick if someone's paying back another way.</small></span></label>`; })()}
+  ${(() => { const owed = L.sharesOf(i).filter(s => s.p !== (i.paidBy || def)); const allPaid = i.status === "bought" && owed.length && owed.every(s => L.sharePayment(i, s.p)); const on = i.status === "bought" ? allPaid : false; /* unticked by default for new purchases */
+    return `<label class="check monzo"><input type="checkbox" name="monzo" ${on ? "checked" : ""}><span><b>Added to the Monzo split</b><small>Tick once it's in the split. It marks everyone's share as paid, so it won't show as owed.</small></span></label>`; })()}
   <p class="hint">The cost is split between you straight away and counts towards ${esc(label(i.for))}'s budget.</p><p id="mErr" class="err" role="alert"></p>
   <div class="actions"><button class="btn big" type="submit">${i.status === "bought" ? "Save" : "Save as bought"}</button><button class="btn big soft" type="button" data-act="close">Cancel</button></div></form>`, i.for);
 }
