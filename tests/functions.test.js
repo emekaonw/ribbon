@@ -33,8 +33,8 @@ test("comments never reach the person the gift is for", () => {
   assert.deepStrictEqual(L.commentRecipients({ by: "Dube", for: "Mum" }), ["Emeka", "Chioma"]);
 });
 test("item updates: thanks, given, rating", () => {
-  const given = L.itemUpdateMessages({ given: false }, { given: true, for: "Chioma", title: "Scarf" });
-  assert.deepStrictEqual(given[0].to, ["Chioma"]);
+  const given = L.itemUpdateMessages({ given: false }, { given: true, for: "Chioma", title: "Scarf" }, "abc");
+  assert.deepStrictEqual(given[0].to, ["Chioma"]); assert.match(given[0].title, /^Congratulations on your present/); assert.match(given[0].body, /^Scarf is in Ribbon now/); assert.strictEqual(given[0].url, "./#/item/abc");
   assert.strictEqual(L.itemUpdateMessages({ given: false }, { given: true, for: "Mum" }).length, 0);
   const th = L.itemUpdateMessages({}, { title: "Scarf", thanks: { by: "Chioma", text: "Love it" } });
   assert.deepStrictEqual(th[0].to, ["Emeka", "Dube"]);
@@ -42,16 +42,17 @@ test("item updates: thanks, given, rating", () => {
   assert.deepStrictEqual(rt[0].to, ["Emeka"]);
 });
 
-test("buyer is nudged to mark as given 1, 3 and 7 days after the day", () => {
+test("1, 3 and 7 days after the day: both siblings are asked to reveal a sibling's present, the buyer to mark a parent's as given", () => {
   const prefs = { Chioma: { birthday: "04-03" } };
   const items = [
     { title: "Scarf", for: "Chioma", status: "bought", paidBy: "Emeka", occasion: "birthday", year: 2026 },
     { title: "Book", for: "Mum", status: "bought", paidBy: "Dube", occasion: "christmas", year: 2026 },
     { title: "Done", for: "Mum", status: "bought", paidBy: "Dube", occasion: "christmas", year: 2026, given: true }
   ];
-  assert.deepStrictEqual(L.givenReminders(items, prefs, { y: 2026, m: 4, d: 4 }).map(x => x.to), [["Emeka"]]);
+  const scarf = L.givenReminders(items, prefs, { y: 2026, m: 4, d: 4 });
+  assert.deepStrictEqual(scarf.map(x => x.to), [["Emeka", "Dube"]], "either of the other two can reveal it, never the person it's for"); assert.match(scarf[0].body, /^Reveal it in Ribbon so Chioma/);
   assert.strictEqual(L.givenReminders(items, prefs, { y: 2026, m: 4, d: 5 }).length, 0);
-  assert.deepStrictEqual(L.givenReminders(items, prefs, { y: 2027, m: 1, d: 1 }).map(x => x.title), ["Has Book been given?"]);
+  assert.deepStrictEqual(L.givenReminders(items, prefs, { y: 2027, m: 1, d: 1 }).map(x => [x.title, x.to]), [["Has Book been given?", ["Dube"]]]);
   assert.strictEqual(L.givenReminders(items, prefs, { y: 2026, m: 12, d: 25 }).length, 0);
 });
 
@@ -64,6 +65,8 @@ test("reads name, price and photo from a product page", () => {
   assert.deepStrictEqual(L.parseProduct(amz, "https://www.amazon.co.uk/dp/1"), { title: "Anker Wireless Charger", price: 1019, image: "https://m.media-amazon.com/i.jpg" });
   const usd = `<meta property="og:title" content="Thing"><meta property="og:price:amount" content="20"><meta property="og:price:currency" content="USD">`;
   assert.strictEqual(L.parseProduct(usd, "https://a.com").price, null);
+  const plain = `<meta property="og:title" content="Backpack"><meta property="og:image" content="http://shop.example/cdn/bag.jpg">`;
+  assert.strictEqual(L.parseProduct(plain, "https://shop.example/p/bag").image, "https://shop.example/cdn/bag.jpg", "a photo advertised over http is asked for securely");
 });
 test("never fetches private addresses", () => {
   for (const h of ["localhost", "127.0.0.1", "10.0.0.2", "169.254.169.254", "metadata.google.internal", "192.168.1.1", "[::1]", "172.20.0.1"]) assert.ok(L.isPrivateHost(h), h);

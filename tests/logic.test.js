@@ -153,6 +153,62 @@ test("the home page to-do list: birthdays coming up, gifts to rate, and nothing 
   assert.match(L.inbox().find(x => x.k.startsWith("bd")).body, /1 gift claimed so far/);
 });
 
+test("a sibling's present is revealed by either of the other two, from its day; the recipient is congratulated", t => {
+  t.mock.timers.enable({ apis: ["Date"], now: new Date("2026-12-11T10:00:00") });
+  const cam = item({ id: "cam", for: "Chioma", addedBy: "Dube", title: "Camera", status: "bought", paidBy: "Dube", price: 95, occasion: "birthday" });
+  const bag = item({ id: "bag", for: "Chioma", addedBy: "Dube", title: "Bag", status: "bought", paidBy: "Dube", price: 110, occasion: "christmas" });
+  const mug = item({ id: "mug", for: "Mum", title: "Mugs", status: "bought", paidBy: "Dube", price: 38, occasion: "christmas" });
+  const prefs = { Chioma: { birthday: "12-12", profileDone: true }, Emeka: { profileDone: true }, Dube: { profileDone: true } };
+  setup("Emeka", [cam, bag, mug], { prefs });
+  assert.strictEqual(L.canReveal(cam), false, "not before the day"); assert.strictEqual(L.canReveal(mug), true, "a parent's can be marked as given at any time");
+  assert.deepStrictEqual(ids(L.waitingFor("Chioma")), ["bag", "cam"]); assert.deepStrictEqual(L.waitingFor("Chioma")[0].id, "cam", "soonest day first"); assert.deepStrictEqual(ids(L.waitingFor("Mum")), ["mug"]);
+  S.me = "Chioma"; assert.deepStrictEqual(L.waitingFor("Chioma"), [], "never listed on your own page"); S.me = "Emeka";
+  assert.strictEqual(L.occasionText(cam), "Chioma's birthday, 12 December"); assert.strictEqual(L.occasionText(bag), "Christmas 2026");
+  t.mock.timers.setTime(new Date("2026-12-12T09:00:00").getTime());
+  assert.strictEqual(L.canReveal(cam), true, "from the day itself"); assert.strictEqual(L.canReveal(bag), false);
+  assert.deepStrictEqual(L.toMarkGiven(), [], "but nobody is nagged on the day");
+  t.mock.timers.setTime(new Date("2026-12-13T09:00:00").getTime());
+  assert.deepStrictEqual(ids(L.toMarkGiven()), ["cam"], "Emeka didn't buy it, and is asked all the same");
+  const ask = L.inbox().find(x => x.k.startsWith("mg-")); assert.strictEqual(ask.title, "Reveal Camera to Chioma?"); assert.strictEqual(ask.href, "#/item/cam");
+  S.me = "Chioma"; assert.strictEqual(L.canReveal(cam), false); assert.deepStrictEqual(L.toMarkGiven(), [], "never the person it's for"); assert.strictEqual(L.visibleToMe(cam), false);
+  assert.ok(!L.inbox().some(x => /Camera|present/.test(x.title + x.body)), "and nothing on her home page gives it away");
+  Object.assign(cam, { given: true, givenAt: new Date().toISOString(), givenBy: "Emeka" });
+  const got = L.inbox()[0]; assert.deepStrictEqual([got.title, got.body, got.href, got.tone], ["Congratulations on your present", "Camera. See it and say how it went down.", "#/item/cam", "gold"]);
+  assert.strictEqual(L.canRate(cam), true); assert.strictEqual(L.visibleToMe(cam), true);
+  cam.rating = { stars: 5 }; assert.ok(!L.inbox().some(x => x.k.startsWith("got-")), "once it's rated the card goes");
+  delete cam.rating; t.mock.timers.setTime(new Date("2027-02-01T09:00:00").getTime()); S.year = 2027;
+  assert.deepStrictEqual(L.inbox().map(x => x.k.split("-")[0]), ["rate"], "after a month it's a quieter nudge to rate");
+  S.me = "Dube"; S.year = 2026;
+  assert.deepStrictEqual(ids(L.toMarkGiven()), ["bag", "mug"], "Christmas presents once Christmas has been: Chioma's, and the one I bought for Mum");
+  S.me = "Emeka"; assert.deepStrictEqual(ids(L.toMarkGiven()), ["bag"], "a parent's present waits on whoever bought it");
+});
+
+test("what a purchase is for: Christmas, a birthday just gone, or the next one", t => {
+  t.mock.timers.enable({ apis: ["Date"], now: new Date("2026-11-29T10:00:00") });
+  setup("Emeka", [], { prefs: { Chioma: { birthday: "12-12" }, Dube: { birthday: "11-10" }, Dad: { birthday: "03-02" } } });
+  const idea = r => item({ for: r, addedBy: "Emeka" });
+  assert.deepStrictEqual(L.occOptions("Chioma").map(o => o.v), ["christmas:2026", "birthday:2026"]);
+  assert.deepStrictEqual(L.occOptions("Dube").map(o => [o.v, o.l]), [["christmas:2026", "Christmas 2026"], ["birthday:2026", "Dube's birthday (10 November 2026, just gone)"], ["birthday:2027", "Dube's birthday (10 November 2027)"]]);
+  assert.deepStrictEqual(L.occOptions("Mum").map(o => o.v), ["christmas:2026"], "no birthday saved");
+  assert.strictEqual(L.occDefault(idea("Chioma")), "birthday:2026", "a birthday within the month, and before Christmas");
+  assert.strictEqual(L.occDefault(idea("Dad")), "christmas:2026"); assert.strictEqual(L.occDefault(idea("Dube")), "christmas:2026", "nineteen days gone is past the fortnight for a late present");
+  assert.strictEqual(L.occDefault(item({ for: "Dad", status: "bought", occasion: "birthday", year: 2027 })), "birthday:2027");
+  assert.strictEqual(L.occDefault(item({ for: "Dad", status: "bought", year: 2025 })), "christmas:2025", "an older purchase with no occasion keeps its own year, so saving it again doesn't move it");
+  assert.deepStrictEqual(L.parseOcc("birthday:2027"), { occasion: "birthday", year: 2027 }); assert.deepStrictEqual(L.parseOcc("", 2025), { occasion: "christmas", year: 2025 });
+  assert.strictEqual(L.occasionText(item({ for: "Dad", status: "bought", occasion: "birthday", year: 2027 })), "Dad's birthday, 2 March 2027");
+});
+
+test("a shop link fills gaps only: a missing photo or price, never what someone typed or what was paid", () => {
+  const page = { title: "Shop's name for it", price: 32.499, image: "https://shop.example/a.jpg" };
+  assert.deepStrictEqual(L.fillFromPreview(item({ for: "Mum" }), page), { image: "https://shop.example/a.jpg", price: 32.5 });
+  assert.deepStrictEqual(L.fillFromPreview(item({ for: "Mum", price: 10 }), page), { image: "https://shop.example/a.jpg" }, "a price someone entered stays");
+  assert.deepStrictEqual(L.fillFromPreview(item({ for: "Mum", image: "https://x.example/mine.jpg" }), page), { price: 32.5 }, "so does their photo");
+  assert.deepStrictEqual(L.fillFromPreview(item({ for: "Mum", status: "bought", price: 0 }), page), { image: "https://shop.example/a.jpg" }, "a bought gift's price is what was paid");
+  assert.strictEqual(L.fillFromPreview(item({ for: "Mum", price: 10, image: "https://x.example/mine.jpg" }), page), null);
+  assert.strictEqual(L.fillFromPreview(item({ for: "Mum" }), { title: "Nothing useful", price: null, image: "javascript:alert(1)" }), null, "and only a real web address is saved as a photo");
+  assert.deepStrictEqual(L.missingFromLink(item({ for: "Mum", price: 10, image: "https://x.example/mine.jpg" })), []);
+});
+
 test("duplicates are spotted by their significant words", () => {
   assert.ok(L.similar("Brass desk lamp", "Desk lamp, brass finish"));
   assert.ok(!L.similar("Wool jumper", "Silk scarf"));

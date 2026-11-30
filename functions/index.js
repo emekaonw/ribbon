@@ -118,7 +118,7 @@ exports.onComment = onDocumentCreated("comments/{id}", async e => {
   await notify(L.commentRecipients(c), { tag: "comment-" + c.itemId, title: `${c.by} commented on a gift for ${c.for}`, body: String(c.text || "").slice(0, 140) });
 });
 exports.onItemUpdate = onDocumentUpdated("items/{id}", async e => {
-  for (const m of L.itemUpdateMessages(e.data.before.data() || {}, e.data.after.data() || {})) await notify(m.to, m);
+  for (const m of L.itemUpdateMessages(e.data.before.data() || {}, e.data.after.data() || {}, e.params.id)) await notify(m.to, m);
 });
 exports.onPayment = onDocumentCreated("payments/{id}", async e => {
   const p = e.data && e.data.data(); if (!p || !L.PEOPLE.includes(p.to)) return;

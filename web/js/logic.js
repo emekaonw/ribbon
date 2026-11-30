@@ -1,6 +1,6 @@
 /* The rules of Ribbon: who can see what, how budgets and splits work, who owes whom, birthdays and voting.
    Pure functions over the shared state (no DOM), covered by tests/logic.test.js. */
-import { S, PEOPLE, RECIPS, BUDGETED, DEFAULT_CONFIG, APP_START, MONTHS, byId, todayDate, label } from "./state.js";
+import { S, PEOPLE, RECIPS, BUDGETED, DEFAULT_CONFIG, APP_START, MONTHS, byId, todayDate, label, poss } from "./state.js";
 
 /* ---------- settings: a history of entries, each applying from a year onwards ---------- */
 export function cfgHistory() {
@@ -119,7 +119,19 @@ export function bdayText(r, short) {
 }
 /* The day a gift is meant for: the birthday in its year, or Christmas Day. */
 export function giftDay(i) { if (i.occasion === "birthday") { const b = bdayParts(i.for); if (b) return new Date(Number(i.year), b.mm - 1, b.dd); } return new Date(Number(i.year), 11, 25); }
-export function toMarkGiven() { return S.items.filter(i => i.status === "bought" && !i.given && (i.paidBy || i.claimedBy) === S.me && todayDate() > giftDay(i)).sort((a, b) => giftDay(a) - giftDay(b)); }
+const dayText = d => d.getDate() + " " + MONTHS[d.getMonth()];
+export const giftDayText = i => dayText(giftDay(i)) + (giftDay(i).getFullYear() === todayDate().getFullYear() ? "" : " " + giftDay(i).getFullYear());
+/* What a purchase was for, in words. */
+export function occasionText(i) { return i.occasion === "birthday" && bdayParts(i.for) ? `${i.for}'s birthday, ${giftDayText(i)}` : "Christmas " + Number(i.year); }
+/* A sibling's present stays hidden from them until one of the other two reveals it, which can be done from its day
+   onwards. Parents don't use the app, so theirs can be marked as given at any time. */
+export function canReveal(i) { return !!S.me && i.status === "bought" && !i.given && i.for !== S.me && (!isSibling(i.for) || todayDate() >= giftDay(i)); }
+/* Bought and not yet handed over, soonest day first: shown at the top of a person's page. Never on your own. */
+export function waitingFor(r) { return hiddenFor(r) ? [] : S.items.filter(i => isFor(i, r) && i.status === "bought" && !i.given).sort((a, b) => giftDay(a) - giftDay(b) || String(a.title).localeCompare(b.title)); }
+/* Gifts past their day that are waiting on me: any present for one of my siblings, or one I bought for a parent. */
+export function toMarkGiven() { return S.items.filter(i => i.status === "bought" && !i.given && i.for !== S.me && (isSibling(i.for) || (i.paidBy || i.claimedBy) === S.me) && todayDate() > giftDay(i)).sort((a, b) => giftDay(a) - giftDay(b)); }
+/* Presents revealed to me in the last month that I haven't rated: these get a congratulations, older ones a quieter nudge. */
+export function justRevealed(i) { return isGiven(i) && !!i.givenAt && todayDate() - new Date(i.givenAt) < 30 * 864e5; }
 
 /* ---------- gift profiles, history and taste ---------- */
 export const SIZE_FIELDS = [["tops", "Tops / shirts"], ["trousers", "Trousers (waist / leg)"], ["shoes", "Shoes (UK)"], ["dress", "Dress / suit"], ["otherSizes", "Other sizes (ring, watch, hat…)"]];
@@ -186,9 +198,13 @@ export function inbox() {
   const out = []; if (!S.me) return out;
   const pr = openProposal();
   if (needsMyOk(pr)) out.push({ k: "prop-" + pr.id, tone: "gold", title: `${pr.by} suggested new budgets or splits`, body: "It only applies once all three of you accept.", act: "Review", href: "#/money/rules" });
-  const tmg = toMarkGiven();
-  if (tmg.length) out.push({ k: "mg-" + tmg.map(i => i.id).join("."), title: tmg.length === 1 ? `Has ${tmg[0].title} been given?` : `${tmg.length} gifts you bought are past their day`, body: tmg.length === 1 ? `Mark it as given so ${label(tmg[0].for)} can ${isSibling(tmg[0].for) ? "see and rate it" : "have it in their history"}.` : "Mark them as given so they can be rated.", act: "Open", href: "#/item/" + tmg[0].id });
-  const toRate = receivedFor(S.me).filter(i => !(i.rating && i.rating.stars)).length;
+  const unrated = receivedFor(S.me).filter(i => !(i.rating && i.rating.stars)), fresh = unrated.filter(justRevealed);
+  if (fresh.length) out.push({ k: "got-" + fresh.map(i => i.id).join("."), tone: "gold", title: fresh.length === 1 ? "Congratulations on your present" : `Congratulations on your ${fresh.length} presents`, body: fresh.length === 1 ? `${fresh[0].title}. See it and say how it went down.` : "See them and say how they went down.", act: fresh.length === 1 ? "See it" : "See them", href: fresh.length === 1 ? "#/item/" + fresh[0].id : "#/p/" + S.me + "/received" });
+  const tmg = toMarkGiven(), g = tmg[0];
+  if (g) out.push({ k: "mg-" + tmg.map(i => i.id).join("."), who: tmg.length === 1 ? (g.for === "Parents" ? "Mum" : g.for) : undefined,
+    title: tmg.length > 1 ? `${tmg.length} gifts are past their day` : isSibling(g.for) ? `Reveal ${g.title} to ${g.for}?` : `Has ${g.title} been given?`,
+    body: tmg.length > 1 ? "Reveal them so they can be seen and rated." : isSibling(g.for) ? `Its day has been. Once one of you reveals it, ${g.for} can see it and rate it.` : `Mark it as given so it goes into ${poss(g.for)} history.`, act: "Open", href: "#/item/" + g.id });
+  const toRate = unrated.length - fresh.length;
   if (toRate) out.push({ k: "rate-" + toRate, title: toRate === 1 ? "You've got a gift to rate" : `You've got ${toRate} gifts to rate`, body: "It helps everyone choose better next time.", act: "Rate", href: "#/p/" + S.me + "/received" });
   RECIPS.map(x => ({ x, b: bdayInfo(x) })).filter(o => o.b && o.b.soon).sort((a, b) => a.b.days - b.b.days).forEach(({ x, b }) => {
     const claimed = listItems().filter(i => i.for === x && (i.status === "claimed" || (i.status === "bought" && i.occasion === "birthday" && Number(i.year) === b.year))).length;
@@ -198,6 +214,18 @@ export function inbox() {
   const old = oldIdeas().length;
   if (old) out.push({ k: "tidy-" + S.year, title: `${old} idea${old === 1 ? " is" : "s are"} carried over from earlier years`, body: "Keep the ones that are still wanted.", act: "Review", action: "tidy" });
   return out;
+}
+
+/* ---------- filling gaps from a shop link ---------- */
+const httpUrl = u => { try { const x = new URL(u); return x.protocol === "https:" || x.protocol === "http:" ? x.href : ""; } catch (e) { return ""; } };
+/* What an idea is missing that its link might supply. A bought gift's price is what was paid, so it is left alone. */
+export function missingFromLink(i) { return [!httpUrl(i.image) && "image", i.status !== "bought" && !(Number(i.price) > 0) && "price"].filter(Boolean); }
+/* The changes to save after reading the shop page, or null if it added nothing. */
+export function fillFromPreview(i, p) {
+  const out = {}, miss = missingFromLink(i); if (!p) return null;
+  if (miss.includes("image") && httpUrl(p.image)) out.image = httpUrl(p.image);
+  if (miss.includes("price") && Number(p.price) > 0) out.price = Math.round(Number(p.price) * 100) / 100;
+  return Object.keys(out).length ? out : null;
 }
 
 /* ---------- duplicates ---------- */
@@ -221,7 +249,8 @@ export function occOptions(r) {
   return out;
 }
 export function occDefault(i) {
-  if (i.status === "bought" && i.occasion) return i.occasion + ":" + i.year;
+  /* Something already bought keeps its own year, including older purchases saved before occasions existed. */
+  if (i.status === "bought") return (i.occasion === "birthday" ? "birthday" : "christmas") + ":" + i.year;
   const b = bdayParts(i.for);
   if (b) {
     const t = todayDate(), ago = Math.round((t - new Date(t.getFullYear(), b.mm - 1, b.dd)) / 864e5);

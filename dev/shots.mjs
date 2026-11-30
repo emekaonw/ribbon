@@ -62,6 +62,15 @@ await nav("#/questions/ask"); await tap('[data-act="askkind"][data-k="own"]'); a
 await open("?demo&proposal", "#/money/rules"); await shot("23-proposal-waiting", true);
 await open("?demo&tour"); await page.waitForTimeout(600); await shot("24-intro");
 await open("?demo&signedout"); await shot("25-sign-in");
+/* Two days after Christmas: a present waiting to be revealed, then what the person it's for sees. */
+await page.clock.setSystemTime(new Date("2026-12-27T10:00:00"));
+await open("?demo=Chioma", "#/item/d25"); await shot("30-reveal-a-present", true);
+await nav("#/p/Emeka"); await shot("33-bought-not-given-yet");
+await tap('.waiting [data-act="given"]'); await page.waitForTimeout(350); await shot("34-confirm-the-reveal");
+await open("?demo"); await page.evaluate(() => window.RB.db.doc("items/d25").update({ given: true, givenAt: new Date().toISOString(), givenBy: "Chioma" })); await page.waitForTimeout(400);
+await page.locator(".tasks").scrollIntoViewIfNeeded(); await shot("31-congratulations-on-your-present");
+await tap('.task a[href="#/item/d25"]'); await page.waitForTimeout(450); await shot("32-a-present-you-received", true);
+
 
 await browser.close(); server.close();
 if (errors.length) { console.error("\nPage errors:\n" + [...new Set(errors)].join("\n")); process.exit(1); }

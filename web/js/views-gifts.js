@@ -1,5 +1,5 @@
 /* Pages for browsing and managing gifts: the people picker, a person's list, a gift, and the add/edit form. */
-import { S, PEOPLE, RECIPS, NOW_YEAR, esc, gbp, quid, label, safeUrl, host, byId, store, todayDate } from "./state.js";
+import { S, PEOPLE, RECIPS, NOW_YEAR, esc, gbp, quid, label, poss, safeUrl, host, byId, store, todayDate } from "./state.js";
 import * as L from "./logic.js";
 import { ICON, avatar, giftCard, picture, statusChip, stars, openSheet } from "./ui.js";
 
@@ -76,6 +76,15 @@ function rankRow(r) {
   const mine = L.myPicks(r).length;
   return `<p class="rankrow">${mine ? `You've ranked your top ${mine}.` : "Which would you pick?"} <button type="button" class="linkbtn" data-act="rankpicks" data-r="${r}">${mine ? "Change" : "Rank your top 3"}</button></p>`;
 }
+/* Bought and not given yet: kept above the tabs, so handing one over is a tap from the list, then a confirmation. */
+function waitingShelf(r) {
+  const list = L.waitingFor(r); if (!list.length) return "";
+  return `<section class="waiting"><h2 class="kicker">Bought, not given yet</h2><div class="card list">${list.map(i => {
+    const can = L.canReveal(i) && !S.readonly, sib = L.isSibling(i.for);
+    return `<div class="wrow"><a class="hmain" href="#/item/${esc(i.id)}">${picture(i, "thumb")}<span class="htext"><b>${esc(i.title)}</b><span>${esc(L.occasionText(i))}${can || !sib ? "" : " · can be revealed on the day"}</span></span></a>
+      ${can ? `<button type="button" class="btn small" data-act="given" data-id="${esc(i.id)}" aria-label="${sib ? "Reveal" : "Mark as given:"} ${esc(i.title)}${sib ? " to " + esc(i.for) : ""}">${sib ? "Reveal" : "Given"}</button>` : ""}</div>`;
+  }).join("")}</div></section>`;
+}
 export function viewPerson(r, tab) {
   if (!RECIPS.includes(r)) return notFound();
   const mine = L.hiddenFor(r), sib = L.isSibling(r);
@@ -112,6 +121,7 @@ export function viewPerson(r, tab) {
     ${bd && bd.soon ? `<p class="kicker ${bd.urgent ? "warn" : "gold"}">${esc(L.bdayText(r, true))} · ${esc(bd.label)}</p>` : ""}</div>
   </section>
   ${budgetLine(r)}
+  ${waitingShelf(r)}
   <div class="tabs" role="tablist">${tabs.map(([k, l, n]) => `<a role="tab" href="#/p/${r}/${k}" data-replace aria-selected="${k === tab}">${l}${n ? `<span class="count">${n}</span>` : ""}</a>`).join("")}</div>
   <section class="tabbody" style="--c:var(--p-${r})">${body}</section>
   ${canAdd ? `<a class="fab" href="#/add?for=${r}">${ICON.plus}<span>Add idea</span></a>` : ""}`;
@@ -160,8 +170,8 @@ function stepper(i) {
 }
 function statusText(i) {
   const who = n => n === S.me ? "You" : esc(n || "Someone");
-  if (L.isGiven(i)) return `Given to ${esc(label(i.for))}${i.paidBy ? `, bought by ${who(i.paidBy).toLowerCase() === "you" ? "you" : who(i.paidBy)}` : ""}.`;
-  if (i.status === "bought") return `${who(i.paidBy || i.claimedBy)} bought this${i.occasion === "birthday" ? " for the birthday" : ""}. It's hidden from ${esc(label(i.for))} until it's marked as given.`;
+  if (L.isGiven(i)) return `Given to ${i.for === S.me ? "you" : esc(label(i.for))}${i.paidBy ? `, bought by ${who(i.paidBy).toLowerCase() === "you" ? "you" : who(i.paidBy)}` : ""}.`;
+  if (i.status === "bought") return `${who(i.paidBy || i.claimedBy)} bought this${i.occasion === "birthday" ? " for the birthday" : " for Christmas"}.${!L.isSibling(i.for) ? "" : L.canReveal(i) ? ` ${esc(i.for)} can't see it until one of you reveals it.` : ` It stays hidden from ${esc(i.for)} until one of you reveals it, from ${esc(L.giftDayText(i))}.`}`;
   if (i.status === "claimed") return `${i.claimedBy === S.me ? "You're" : who(i.claimedBy) + " is"} getting this, so nobody else buys it too.`;
   return "Nobody's getting this yet.";
 }
@@ -192,7 +202,7 @@ export function viewItem(id) {
   if (i.status === "bought") {
     const st = i.stage || "ordered", shares = L.sharesOf(i);
     h += `${L.isGiven(i) ? "" : `<div class="stagepick" role="radiogroup" aria-label="Where is it?">${L.STAGES.map(([k, l]) => `<button type="button" role="radio" aria-checked="${st === k}" data-act="stage" data-id="${esc(i.id)}" data-k="${k}" ${S.readonly ? "disabled" : ""}>${l}</button>`).join("")}</div>`}
-      <dl class="facts"><div><dt>Paid</dt><dd>${gbp(i.price)}${i.paidBy ? ` by ${esc(i.paidBy === S.me ? "you" : i.paidBy)}` : ""}</dd></div><div><dt>For</dt><dd>${i.occasion === "birthday" ? esc(label(i.for)) + "'s birthday " + esc(i.year) : "Christmas " + esc(i.year)}</dd></div>
+      <dl class="facts"><div><dt>Paid</dt><dd>${gbp(i.price)}${i.paidBy ? ` by ${esc(i.paidBy === S.me ? "you" : i.paidBy)}` : ""}</dd></div><div><dt>For</dt><dd>${esc(L.occasionText(i))}</dd></div>
       ${shares.map(s => { const nm = esc(s.p === S.me ? "You" : s.p);
         if (s.p === i.paidBy || !i.paidBy) return `<div><dt>${nm}</dt><dd>${gbp(s.amt)}${s.p === i.paidBy ? " · paid it" : ""}</dd></div>`;
         const pm = L.sharePayment(i, s.p);
@@ -212,7 +222,7 @@ export function viewItem(id) {
     const id2 = esc(i.id);
     if (i.status === "idea") cta = `<button type="button" class="btn big" data-act="claim" data-id="${id2}">I'll get this</button><button type="button" class="btn big soft" data-act="bought" data-id="${id2}">Already bought it</button>`;
     else if (i.status === "claimed") cta = `<button type="button" class="btn big" data-act="bought" data-id="${id2}">Mark as bought</button>${i.claimedBy === S.me ? `<button type="button" class="btn big soft" data-act="unclaim" data-id="${id2}">I'm not getting it</button>` : ""}`;
-    else if (!L.isGiven(i)) cta = `<button type="button" class="btn big" data-act="given" data-id="${id2}">Mark as given</button>`;
+    else if (L.canReveal(i)) cta = `<button type="button" class="btn big" data-act="given" data-id="${id2}">${sib ? "Reveal to " + esc(i.for) : "Mark as given"}</button>`;
     else if (L.canRate(i)) cta = `<button type="button" class="btn big ${i.rating && i.rating.stars ? "soft" : ""}" data-act="rate" data-id="${id2}">${i.rating && i.rating.stars ? "Change rating" : L.isSibling(i.for) ? "Rate it" : "Rate for " + esc(i.for)}</button><button type="button" class="btn big soft" data-act="thanks" data-id="${id2}">${i.thanks ? "Edit thank-you" : L.isSibling(i.for) ? "Say thanks" : "Add a note or photo"}</button>`;
   }
   return h + (cta ? `<div class="cta"><div class="ctain">${cta}</div></div>` : "");
@@ -263,15 +273,25 @@ export function viewSearch() {
 /* ---------- sheets for quick actions on a gift ---------- */
 export function boughtSheet(i) {
   const def = i.status === "bought" && i.paidBy ? i.paidBy : PEOPLE.includes(i.claimedBy) && i.claimedBy !== i.for ? i.claimedBy : (S.me && S.me !== i.for ? S.me : PEOPLE.find(p => p !== i.for));
+  const was = i.status === "bought", sib = L.isSibling(i.for);
   const occ = L.occOptions(i.for), cur = L.occDefault(i); if (!occ.some(x => x.v === cur)) occ.push({ v: cur, l: (cur.startsWith("birthday") ? label(i.for) + "'s birthday " : "Christmas ") + cur.split(":")[1] });
-  openSheet(`<form id="boughtForm" data-id="${esc(i.id)}" class="sheetform"><h2>${i.status === "bought" ? "Update purchase" : "Mark as bought"}</h2><p class="hint">${esc(i.title)}, for ${esc(label(i.for))}</p>
+  openSheet(`<form id="boughtForm" data-id="${esc(i.id)}" class="sheetform"><h2>${was ? "Update purchase" : "Mark as bought"}</h2><p class="hint">${esc(i.title)}, for ${esc(label(i.for))}</p>
   <div class="two"><div class="field"><label for="m-price">Price paid (£)</label><input id="m-price" name="price" type="number" inputmode="decimal" min="0.01" step="0.01" required value="${i.price || ""}"></div>
   <div class="field"><label for="m-paid">Paid by</label><select id="m-paid" name="paidBy">${PEOPLE.filter(p => p !== i.for).map(p => `<option ${p === def ? "selected" : ""}>${p}</option>`).join("")}</select></div></div>
-  <div class="field"><label for="m-occ">What's it for?</label><select id="m-occ" name="occasion">${occ.map(x => `<option value="${x.v}" ${x.v === cur ? "selected" : ""}>${esc(x.l)}</option>`).join("")}</select></div>
+  <fieldset class="field"><legend>What's it for?</legend><div class="occpick">${occ.map(x => `<label><input type="radio" name="occasion" value="${esc(x.v)}" ${x.v === cur ? "checked" : ""}><span>${esc(x.l)}</span></label>`).join("")}</div>
+    <p class="hint">${occ.length > 1 ? (sib ? `This sets when it can be revealed to ${esc(i.for)}, and which year's budget it counts towards.` : "This sets which year's budget it counts towards.") : i.for === "Parents" ? "A joint present counts as a Christmas one." : `No birthday is saved for ${esc(i.for)}, so it counts as a Christmas present.`}</p></fieldset>
   ${(() => { const owed = L.sharesOf(i).filter(s => s.p !== (i.paidBy || def)); const allPaid = i.status === "bought" && owed.length && owed.every(s => L.sharePayment(i, s.p)); const on = i.status === "bought" ? allPaid : false; /* unticked by default for new purchases */
     return `<label class="check monzo"><input type="checkbox" name="monzo" ${on ? "checked" : ""}><span><b>Added to the Monzo split</b><small>Tick once it's in the split. It marks everyone's share as paid, so it won't show as owed.</small></span></label>`; })()}
-  <p class="hint">The cost is split between you straight away and counts towards ${esc(label(i.for))}'s budget.</p><p id="mErr" class="err" role="alert"></p>
-  <div class="actions"><button class="btn big" type="submit">${i.status === "bought" ? "Save" : "Save as bought"}</button><button class="btn big soft" type="button" data-act="close">Cancel</button></div></form>`, i.for);
+  <p class="hint">The cost is split between you straight away.</p><p id="mErr" class="err" role="alert"></p>
+  <div class="actions"><button class="btn big" type="submit">${was ? "Save" : "Save as bought"}</button><button class="btn big soft" type="button" data-act="close">Cancel</button></div></form>`, i.for);
+}
+/* Handing a present over can't be undone and, for a sibling, tells them straight away, so it is confirmed first. */
+export function givenSheet(i) {
+  const sib = L.isSibling(i.for), who = esc(label(i.for));
+  openSheet(`<div class="sheetform"><h2>${sib ? `Reveal this to ${who}?` : "Mark this as given?"}</h2>
+  <div class="hrow tidy">${picture(i, "thumb")}<span class="htext"><b>${esc(i.title)}</b><span>${esc(L.occasionText(i))}</span></span></div>
+  <p class="hint">${sib ? `${who} is told straight away, and can see what it was, who bought it and what it cost. This can't be undone.` : `It moves into ${esc(poss(i.for))} history, where it can be rated. This can't be undone.`}</p>
+  <div class="actions"><button type="button" class="btn big" data-act="givenyes" data-id="${esc(i.id)}">${sib ? "Reveal to " + who : "Mark as given"}</button><button type="button" class="btn big soft" data-act="close">Not yet</button></div></div>`, i.for === "Parents" ? "Mum" : i.for);
 }
 export const RATE_TAGS = ["Loved it", "Use it a lot", "Good quality", "Not my style", "Wrong size", "Already had one"];
 export function rateSheet(i) {

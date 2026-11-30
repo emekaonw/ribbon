@@ -21,7 +21,7 @@ function parse() {
 function resolve({ seg, q }) {
   const [a, b, c] = seg;
   if (!a) return { name: "people", tab: "gifts", nav: true, html: () => G.viewPeople(QV.homeQuestion()) };
-  if (a === "p" && b) return { name: "person", tab: "gifts", nav: true, html: () => G.viewPerson(b, c || "wish") };
+  if (a === "p" && b) return { name: "person", who: b, tab: "gifts", nav: true, html: () => G.viewPerson(b, c || "wish") };
   if (a === "item" && b && c === "edit") return { name: "itemform", form: true, html: () => G.viewItemForm(b, q) };
   if (a === "item" && b) return { name: "item", id: b, html: () => G.viewItem(b) };
   if (a === "add") return { name: "itemform", form: true, isNew: true, html: () => G.viewItemForm(null, q) };
@@ -109,29 +109,32 @@ function render(opts = {}) {
   }
   setTimeout(maybeIntro, 0);
 }
-/* Things to do once when a page opens. */
 const triedPhoto = new Set();
+/* Things to do once when a page opens. */
 function entered(r, rt) {
   if (r.name === "rulesform") M.updateSums();
   if (r.name === "search") { const el = $("#srch"); if (el) el.focus(); }
   if (r.name === "itemform" && r.isNew && rt.q.get("link") && !rt.q.get("image")) autofill();
-  /* An older idea with a link but no photo: fetch one quietly, so lists fill in with pictures over time. */
+  /* An older idea with a link but no photo or no price: read the shop page quietly, so lists fill in over time. */
   if (r.name === "item") { const i = byId(r.id); if (i) fillPhotos([i]); }
+  /* The first look at a present that has just been revealed to me. */
+  if (r.name === "item") { const i = byId(r.id); if (i && i.for === S.me && L.justRevealed(i) && store("ribbon-seen-" + i.id) !== "1") { store("ribbon-seen-" + i.id, "1"); confetti(140); } }
 }
 const photoQueue = [];
 let photoBusy = false;
-/* On someone's list, fetch missing photos straight away rather than waiting for each gift to be opened. */
+/* On someone's list, fetch missing photos and prices straight away rather than waiting for each gift to be opened.
+   Only gaps are filled: never anything someone typed, and never the price of something already bought. */
 function fillPhotos(list) {
   if (S.readonly || !RB() || !RB().linkPreview) return;
-  list.filter(i => safeUrl(i.link) && !safeUrl(i.image) && !triedPhoto.has(i.id)).slice(0, 12).forEach(i => { triedPhoto.add(i.id); photoQueue.push(i); });
+  list.filter(i => safeUrl(i.link) && L.missingFromLink(i).length && !triedPhoto.has(i.id)).slice(0, 12).forEach(i => { triedPhoto.add(i.id); photoQueue.push(i); });
   pumpPhotos();
 }
-/* Two at a time, so a long list doesn't fire a burst of requests. Each found photo is saved, and the live update redraws the card. */
+/* Two at a time, so a long list doesn't fire a burst of requests. What is found is saved, and the live update redraws the card. */
 function pumpPhotos() {
   while (!photoBusy && photoQueue.length) {
     photoBusy = true;
     const batch = photoQueue.splice(0, 2);
-    Promise.all(batch.map(i => RB().linkPreview(i.link).then(p => { if (p && safeUrl(p.image)) return S.db.collection("items").doc(i.id).update({ image: p.image }); }).catch(() => {})))
+    Promise.all(batch.map(i => RB().linkPreview(i.link).then(p => { const got = L.fillFromPreview(i, p); if (got) return S.db.collection("items").doc(i.id).update(got); }).catch(() => {})))
       .finally(() => { photoBusy = false; pumpPhotos(); });
   }
 }
@@ -345,7 +348,17 @@ document.addEventListener("click", async ev => {
   if (a === "claim" && it) { if (await write(() => items().doc(id).update({ status: "claimed", claimedBy: S.me, updatedAt: stamp() }))) { toast("It's yours to get. Nobody else will buy it."); confetti(40); } return; }
   if (a === "unclaim" && it) { await write(() => items().doc(id).update({ status: "idea", claimedBy: "", paidBy: "", updatedAt: stamp() })); return; }
   if (a === "bought" && it) { G.boughtSheet(it); return; }
-  if (a === "given" && it) { if (await write(() => items().doc(id).update({ given: true, givenAt: stamp(), updatedAt: stamp() }))) { if (L.isSibling(it.for)) toast(it.for + " can now see and rate it."); else { toast("Marked as given. How did " + label(it.for) + " find it?"); setTimeout(() => { const i2 = byId(id); if (i2 && L.canRate(i2)) G.rateSheet(i2); }, 500); } } return; }
+  if (a === "given" && it) { if (L.canReveal(it)) G.givenSheet(it); return; }
+  if (a === "givenyes" && it) {
+    if (!L.canReveal(it)) { closeSheet(); return; } t.disabled = true;
+    if (await write(() => items().doc(id).update({ given: true, givenAt: stamp(), givenBy: S.me, updatedAt: stamp() }))) {
+      closeSheet();
+      if (L.isSibling(it.for)) toast(`Revealed. ${it.for} can now see it and rate it.`);
+      /* A parent doesn't rate it themselves, so whoever handed it over is asked how it went down. */
+      else { toast("Marked as given. How did " + label(it.for) + " find it?"); setTimeout(() => { const i2 = byId(id); if (i2 && L.canRate(i2)) G.rateSheet(i2); }, 500); }
+    } else t.disabled = false;
+    return;
+  }
   if (a === "sharepaid" && it) { const sh = L.sharesOf(it).find(s => s.p === t.dataset.p); if (!sh || !it.paidBy) return; t.disabled = true;
     if (await write(() => S.db.collection("payments").add({ year: Number(it.year), from: sh.p, to: it.paidBy, amount: Math.round(sh.amt * 100) / 100, itemId: it.id, note: "Share of " + it.title, date: stamp().slice(0, 10), by: S.me || "", createdAt: stamp() }))) toast((sh.p === S.me ? "Your" : sh.p + "'s") + " share is marked as paid"); else t.disabled = false; return; }
   if (a === "shareunpaid" && it) { if (await write(() => S.db.collection("payments").doc(t.dataset.pid).delete())) toast("Payment removed"); return; }

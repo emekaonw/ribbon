@@ -139,7 +139,7 @@ Bottom sheets remain, for short tasks that keep you in context: marking as bough
 
 - **Pages have addresses.** `#/p/Chioma`, `#/item/…`, `#/money/rules`. The back button and links work without the custom history code the old app needed.
 - **The rules are separate from the screens.** Who can see what, budgets, carry-over and who-owes-whom live in `web/js/logic.js` with no screen code, covered by unit tests. The single HTML file became a stylesheet and nine modules, still with no build step.
-- **Tests.** 12 before, all on the backend. Now 47 unit tests (including the new endpoints run against a stand-in database), 28 browser checks of the main journeys and actions (`dev/e2e.mjs`), 10 checks of the extension, an accessibility audit, and a check of the MCP server against the official client. Several exist only to prove a surprise cannot leak: by address, by search, through Money, through a key. One was added after a review of the new routing found that a crafted profile link could inject markup; it now fails if that ever returns. Widening the checks to every action also caught a feedback box that kept its text after sending.
+- **Tests.** 12 before, all on the backend. Now 50 unit tests (including the new endpoints run against a stand-in database), 34 browser checks of the main journeys and actions (`dev/e2e.mjs`), 10 checks of the extension, an accessibility audit, and a check of the MCP server against the official client. Several exist only to prove a surprise cannot leak: by address, by search, through Money, through a key. One was added after a review of the new routing found that a crafted profile link could inject markup; it now fails if that ever returns. Widening the checks to every action also caught a feedback box that kept its text after sending.
 - **Demo mode.** Opening the app with `?demo` runs it on sample data in the browser, with no account. It is what the screenshots use, and it can be linked from a portfolio.
 
 ## 09 The gift profile was a form you filled in once
@@ -163,11 +163,33 @@ Bottom sheets remain, for short tasks that keep you in context: marking as bough
 |---|---|---|
 | ![](after/20-gift-profile.png) | ![](after/28-your-answers.png) | ![](after/29-ask-a-question.png) |
 
+## 10 A present could be bought and never shown to the person who got it
+
+**Before.** A sibling's present stayed hidden from them until someone tapped *Mark as given*. Only the buyer was ever reminded, the button could be tapped weeks early, and nothing on it said it was the moment the present appears. When it did happen, the person it was for found a line reading "You've got a gift to rate". What a purchase was for (Christmas or a birthday) sat in a dropdown, and nothing depended on it but the reminder date.
+
+**After.**
+
+- **Either of the other two can reveal it.** Once the day has been, both are asked on the home page and by reminder, whoever paid. The button reads *Reveal to Chioma* and appears from the day itself. A parent's present keeps *Mark as given*, at any time.
+- **Bought presents wait at the top of the person's page.** Anything bought and not yet given sits above the tabs, with what it was for and a button to hand it over, so it no longer needs finding in the list. On your own page the section never appears.
+- **Handing over is confirmed.** One tap opens a sheet naming the present and what will happen: the person is told straight away, sees what it cost, and it cannot be undone.
+- **The person it's for is congratulated.** A notification and a card at the top of their home page name the present. Opening it shows what it was and who bought it, and offers the rating and the thank-you.
+- **Every purchase says what it's for.** Dube had already widened the choice on `main` (a birthday just gone, as well as the next one) and put it on the gift page. Here the options become visible buttons, not a dropdown, because the choice now has a consequence: it sets the day a present can be revealed. An older purchase saved without an occasion keeps its own year when it is edited.
+- **Prices fill in as well as photos.** Dube had already made a list fetch missing photos when it opens, two at a time. The same read of the shop page now fills a missing price too. It never replaces something a person typed, and never touches the price of something already bought, which is what was paid.
+
+| Marking as bought | Waiting above the tabs | Confirming |
+|---|---|---|
+| ![](after/22-mark-as-bought-sheet.png) | ![](after/33-bought-not-given-yet.png) | ![](after/34-confirm-the-reveal.png) |
+
+| The gift, ready to reveal | The person it's for | What they open |
+|---|---|---|
+| ![](after/30-reveal-a-present.png) | ![](after/31-congratulations-on-your-present.png) | ![](after/32-a-present-you-received.png) |
+
 ## What is not done
 
 - **Nothing is deployed.** The key, API and MCP functions are tested against a stand-in database and the official MCP client, but have not run on Firebase. The Claude connector has not been added to a real Claude account.
 - **Nobody has used it.** The counts above describe the screens, not people. The first real test is whether Dube and Chioma can find and claim a gift without being shown how.
 - **Quick questions are a first version.** Parents aren't asked, because they don't use the app. Answers are dated but never asked again, so "is there room at home?" will go stale. Nothing rewrites a pointed question for you. And the "answer it to see it" rule is kept by the app and the server's replies, as surprises are, not by the database.
+- **Revealing still needs someone to tap.** If neither sibling does, the present stays hidden; the reminders stop after a week. An idea with no link cannot get a photo or a price, and some shops refuse to be read.
 - **Open questions.** Whether anyone answers after the first week. Whether hiding an answer until you have answered too gets more answers, or just keeps a useful one from the person about to buy. Whether a question card belongs under "For you" or above it. Whether removing the status filters holds up on a list of thirty. Whether "Chioma owes you" is confusing when the purchase was shared with Dube (the app settles in the fewest payments, which can route money through a third person). Whether the edit rule is too strict when a buyer wants to fix someone else's link.
 
 ## Changes, in order
@@ -184,3 +206,4 @@ Bottom sheets remain, for short tasks that keep you in context: marking as bough
 | `Check names taken from the address before they reach a page` | Closes a markup-injection hole in the new routing. |
 | `Meet WCAG AA contrast and fix control roles` | The accessibility fixes in section 07. |
 | `Add quick questions about what people like` | Section 09. |
+| `Reveal presents after their day, and fill in prices from links` | Section 10. |

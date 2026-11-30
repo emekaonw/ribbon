@@ -47,16 +47,17 @@ function dailyMessages(prefs, t) {
   return msgs;
 }
 
-/* Nudges the buyer to mark a gift as given: 1, 3 and 7 days after its birthday or Christmas Day. */
+/* Nudges, 1, 3 and 7 days after a gift's birthday or Christmas Day. A sibling's present stays hidden from them until
+   one of the other two reveals it, so both are asked; for a parent, only whoever bought it. */
 function givenReminders(items, prefs, t) {
   const today = Date.UTC(t.y, t.m - 1, t.d), out = [];
   for (const i of items) {
     if (i.status !== "bought" || i.given) continue;
-    const buyer = i.paidBy || i.claimedBy; if (!PEOPLE.includes(buyer)) continue;
+    const buyer = i.paidBy || i.claimedBy, sib = PEOPLE.includes(i.for), to = sib ? PEOPLE.filter(p => p !== i.for) : [buyer]; if (!sib && !PEOPLE.includes(buyer)) continue;
     let mm = 12, dd = 25;
     if (i.occasion === "birthday") { const b = (prefs[i.for] || {}).birthday; if (!/^\d{2}-\d{2}$/.test(b || "")) continue; [mm, dd] = b.split("-").map(Number); }
     const since = Math.round((today - Date.UTC(Number(i.year), mm - 1, dd)) / 864e5);
-    if ([1, 3, 7].includes(since)) out.push({ to: [buyer], tag: "given-" + i.title, title: `Has ${i.title} been given?`, body: `Mark it as given in Ribbon so ${i.for} can ${PEOPLE.includes(i.for) ? "see and rate it" : "have it in their history"}.` });
+    if ([1, 3, 7].includes(since)) out.push({ to, tag: "given-" + i.title, title: `Has ${i.title} been given?`, body: sib ? `Reveal it in Ribbon so ${i.for} can see it and rate it.` : `Mark it as given in Ribbon so ${i.for} can have it in their history.` });
   }
   return out;
 }
@@ -64,13 +65,13 @@ function givenReminders(items, prefs, t) {
 /* Who hears about a new comment: everyone except the writer and the person the gift is for (it's a surprise). */
 function commentRecipients(c) { return PEOPLE.filter(p => p !== c.by && p !== c.for); }
 
-function itemUpdateMessages(before, after) {
+function itemUpdateMessages(before, after, id) {
   const msgs = [];
   if (!before.thanks && after.thanks && after.thanks.by) {
     msgs.push({ to: PEOPLE.filter(p => p !== after.thanks.by), tag: "thanks-" + after.title, title: `${after.thanks.by} said thank you`, body: `For ${after.title || "their gift"}: ${String(after.thanks.text || "").slice(0, 120)}` });
   }
   if (!before.given && after.given && PEOPLE.includes(after.for)) {
-    msgs.push({ to: [after.for], tag: "given", title: "You've got a gift to see 🎁", body: "Open Ribbon to see it and give it a rating." });
+    msgs.push({ to: [after.for], tag: "given", title: "Congratulations on your present 🎁", body: `${after.title || "It"} is in Ribbon now. Open it to see it and say how it went down.`, url: id ? "./#/item/" + id : "./" });
   }
   if (!before.rating && after.rating && after.rating.by) {
     const giver = after.paidBy || after.claimedBy;
@@ -131,7 +132,9 @@ function parseProduct(html, baseUrl) {
   if (!title) { const m = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i); if (m) title = m[1]; }
   title = decode(title).replace(/\s*[:|–-]\s*Amazon\.co\.uk.*$/i, "").replace(/^Amazon\.co\.uk\s*:\s*/i, "").slice(0, 140).trim();
   if (currency && currency !== "GBP") price = null;
-  return { title, price, image: image ? absUrl(image, baseUrl) : "" };
+  /* Some shops still advertise their photo over plain http; from a secure page the phone would refuse to show it. */
+  const secure = /^https:/i.test(String(baseUrl || ""));
+  return { title, price, image: image ? absUrl(image, baseUrl).replace(/^http:\/\//i, secure ? "https://" : "http://") : "" };
 }
 
 /* Only fetch ordinary public web pages. */
